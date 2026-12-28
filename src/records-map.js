@@ -22,7 +22,7 @@ var DEFAULT_ACCESS = {
   lost: {label: 'Lost or destroyed', description: 'Known not to survive', color: '#8c2f1f'}
 };
 var DEFAULT_TYPES = [
-  ['births', 'Births'], ['marriages', 'Marriages'], ['deaths', 'Deaths'], ['census', 'Censuses'],
+  ['births', 'Births'], ['marriages', 'Marriages'], ['deaths', 'Deaths'], ['emigration', 'Emigration lists'], ['census', 'Censuses'],
   ['residents', 'Residents\u2019 lists'], ['directories', 'Directories'], ['land', 'Land records'],
   ['cemetery', 'Cemeteries'], ['court', 'Courts'], ['military', 'Military records'],
   ['immigration', 'Immigration records'], ['holocaust', 'Holocaust records'],
@@ -281,7 +281,9 @@ function normalize(raw) {
 }
 
 var ONLINE = {indexed_scans: 1, scans: 1, index: 1};
-var EVENT_RECORD = {birth: 'births', baptism: 'births', marriage: 'marriages', death: 'deaths', burial: 'deaths'};
+// Under the "same_type" gap rule, the one type of record that answers for each of these events; an event that is
+// not listed here is answered by a record of any type.
+var EVENT_RECORD = {birth: 'births', baptism: 'births', marriage: 'marriages', death: 'deaths', burial: 'deaths', emigration: 'emigration', immigration: 'immigration'};
 // Is there an online record at this place that covers year y (of the given record type, if one is given)?
 function hasOnline(place, y, type) {
   return place.records.some(function (r) { return own(ONLINE, r.access) && r.from != null && r.from <= y && r.end >= y && (!type || r.type === type); });
@@ -494,7 +496,7 @@ var core = {
   VERSION: VERSION, ACCESS_ORDER: ACCESS_ORDER, DEFAULT_ACCESS: DEFAULT_ACCESS, DEFAULT_TYPES: DEFAULT_TYPES, DEFAULT_EVENTS: DEFAULT_EVENTS, STR: STR,
   esc: esc, norm: norm, safeUrl: safeUrl, toYear: toYear, isColor: isColor, parseDate: parseDate, formatDate: formatDate, normalize: normalize, bestAccess: bestAccess,
   covers: covers, yearsText: yearsText, recordTitle: recordTitle, search: search, filterRecords: filterRecords, yearToX: yearToX, yearSpan: yearSpan,
-  sortRecords: sortRecords, recordGroups: recordGroups, timelineLayout: timelineLayout, clampWindow: clampWindow, zoomWindow: zoomWindow, panWindow: panWindow, tickStep: tickStep, wheelZoom: wheelZoom, TL_MIN_SPAN: TL_MIN_SPAN, hasOnline: hasOnline, isGapPlace: isGapPlace, gapPlaces: gapPlaces, mx: mx, my: my, fitBox: fitBox, jurisdictionText: jurisdictionText
+  sortRecords: sortRecords, recordGroups: recordGroups, EVENT_RECORD: EVENT_RECORD, timelineLayout: timelineLayout, clampWindow: clampWindow, zoomWindow: zoomWindow, panWindow: panWindow, tickStep: tickStep, wheelZoom: wheelZoom, TL_MIN_SPAN: TL_MIN_SPAN, hasOnline: hasOnline, isGapPlace: isGapPlace, gapPlaces: gapPlaces, mx: mx, my: my, fitBox: fitBox, jurisdictionText: jurisdictionText
 };
 
 /* ------------------------------------------------------------------ *

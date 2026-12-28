@@ -9,10 +9,10 @@
     "footnote": "Sample data. A blank stretch of years means only that nothing has been entered there, not that no record exists.",
     "map": {
       "bounds": {
-        "west": 14.5,
+        "west": 8.0,
         "south": 45.8,
         "east": 29.5,
-        "north": 51.6
+        "north": 54.6
       },
       "show_modern_borders": false,
       "labels": {
@@ -1347,6 +1347,40 @@
           "title": "Civil deaths"
         }
       ]
+    },
+    {
+      "id": "hamburg",
+      "name": "Hamburg",
+      "alt_names": [
+        "Hamborg"
+      ],
+      "modern_name": "Hamburg, Germany",
+      "lat": 53.55,
+      "lon": 9.99,
+      "jurisdictions": [
+        {
+          "name": "Free City of Hamburg",
+          "to": 1871
+        },
+        {
+          "name": "Germany",
+          "from": 1871
+        }
+      ],
+      "families": [
+        "ZILBERFADEN"
+      ],
+      "notes": "Sample entry. A port: nobody in the sample was born or died here, but two of them sailed from it. Its emigration lists are a record type of their own, with their own row on the timeline.",
+      "records": [
+        {
+          "type": "emigration",
+          "from": 1850,
+          "to": 1934,
+          "access": "indexed_scans",
+          "repository": "Hamburg State Archives",
+          "notes": "Illustrative. Passenger departure lists, kept by the port's emigration office: name, age, last residence, ship, and destination. There is no list here for the second sailing in the sample, which shows as a gap."
+        }
+      ]
     }
   ],
   "people": [
@@ -1477,8 +1511,9 @@
         },
         {
           "type": "emigration",
-          "date": "1938-10",
-          "place": "vienna"
+          "date": "1938-11",
+          "place": "hamburg",
+          "notes": "Sailed from Hamburg, four years after the surviving lists end: a gap."
         },
         {
           "type": "death",
@@ -1564,6 +1599,32 @@
           "type": "death",
           "date": "1890",
           "approximate": true
+        }
+      ]
+    },
+    {
+      "id": "hersch-zilberfaden",
+      "name": "Hersch ZILBERFADEN",
+      "alt_names": [
+        "Harry Silver"
+      ],
+      "notes": "An invented person, for the sample. Son of Leib; he left for America as a young man.",
+      "events": [
+        {
+          "type": "birth",
+          "date": "1882-06-09",
+          "place": "tarnow"
+        },
+        {
+          "type": "emigration",
+          "date": "1905-04-22",
+          "place": "hamburg",
+          "notes": "On the departure list."
+        },
+        {
+          "type": "death",
+          "date": "1951",
+          "place_name": "Chicago, IL"
         }
       ]
     }

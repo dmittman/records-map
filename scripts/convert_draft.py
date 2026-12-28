@@ -14,6 +14,8 @@ Field by field (draft -> schema 1.0):
   record.from on a memorial_book -> published (a book has one year, and is not drawn on the timeline)
   record.source_file is dropped (it names a private notes file)
   record.overview is dropped (the draft did not use it)
+  record.type is kept as it is. The draft had no type for passenger departure lists; after converting, give
+  those the type "emigration" by hand (they were usually entered as "other").
 
 "historical" is split at each ";". A part that ends in "(to 1918)", "(from 1918)" or
 "(1918-1939)" becomes {"name", "from", "to"}; any other part is kept whole as text.

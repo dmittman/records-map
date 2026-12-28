@@ -131,7 +131,12 @@ if (isSample) {
     assert.strictEqual(core.bestAccess(M.placeById.tarnow, 1855), 'index'); // births are lost, but marriages are indexed
     assert.strictEqual(core.bestAccess(M.placeById.tarnow, 1870), 'indexed_scans');
     // the sample's gaps: two late events at Jassy; a place with a person and no records; one person with no place
-    assert.deepStrictEqual(core.gapPlaces(M).map(p => p.id + ':' + p.gaps), ['iasi:2', 'stanislau:1']);
+    assert.deepStrictEqual(core.gapPlaces(M).map(p => p.id + ':' + p.gaps), ['iasi:2', 'hamburg:1', 'stanislau:1']);
+    // the port: an emigration list with its own row; one sailing is on it, one is after it ends
+    const hh = M.placeById.hamburg, TH = core.timelineLayout(hh, M, { W: 800 });
+    assert.deepStrictEqual(TH.rows.map(r => r.label), ['Emigration lists']);
+    assert.strictEqual(core.recordTitle(hh.records[0], M), 'Emigration lists');
+    assert.deepStrictEqual(hh.events.map(k => k.person.id + ':' + k.year + ':' + k.gap), ['chana-zilberfaden:1938:true', 'hersch-zilberfaden:1905:false']);
     assert.deepStrictEqual(M.unplaced.map(p => p.id), ['feige-tannenwald']);
   });
 }
@@ -384,5 +389,38 @@ test('security: the script writes no inline styles or handlers into its markup',
   assert.ok(!/\beval\s*\(|new Function|document\.write|insertAdjacentHTML|outerHTML\s*=/.test(src));
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'records-map.css'), 'utf8');
   core.ACCESS_ORDER.forEach(a => ['.rm-bg-', '.rm-fill-', '.rm .rm-card.rm-edge-'].forEach(c => assert.ok(css.includes(c + a + '{'), c + a))); // the edge rule must outrank .rm-card's own border
+});
+test('emigration lists: a built-in type, in its place, and its part in the same_type gap rule', () => {
+  const keys = core.DEFAULT_TYPES.map(t => t[0]);
+  assert.deepStrictEqual(keys.slice(0, 5), ['births', 'marriages', 'deaths', 'emigration', 'census']);
+  assert.strictEqual(new Map(core.DEFAULT_TYPES).get('emigration'), 'Emigration lists');
+  assert.strictEqual(keys[keys.length - 1], 'other');
+  assert.deepStrictEqual([core.EVENT_RECORD.emigration, core.EVENT_RECORD.immigration, core.EVENT_RECORD.residence], ['emigration', 'immigration', undefined]);
+  const file = (rule, types) => ({ schema_version: '1.0', site: rule ? { gap_rule: rule } : {}, places: [{ id: 'port', name: 'Port', lat: 53.5, lon: 10, records:
+    types.map(t => typeof t === 'string' ? { type: t, from: 1850, to: 1934, access: 'index' } : t) }],
+    people: [{ id: 'p', name: 'P', events: [{ type: 'emigration', date: '1905', place: 'port' }, { type: 'immigration', date: '1906', place: 'port' },
+      { type: 'residence', date: '1907', place: 'port' }, { type: 'emigration', date: '1938', place: 'port' }] }] });
+  const gaps = (rule, types) => core.normalize(file(rule, types)).people[0].events.map(e => e.gap);
+  // same_type: only an emigration list answers an emigration; only an immigration record answers an immigration; a residence takes any record
+  assert.deepStrictEqual(gaps('same_type', ['emigration']), [false, true, false, true]);
+  assert.deepStrictEqual(gaps('same_type', ['immigration']), [true, false, false, true]);
+  assert.deepStrictEqual(gaps('same_type', ['births', 'marriages', 'deaths', 'census', 'other']), [true, true, false, true]);
+  assert.deepStrictEqual(gaps('same_type', ['emigration', 'immigration']), [false, false, false, true]);
+  assert.deepStrictEqual(gaps('same_type', [{ type: 'emigration', from: 1850, to: 1934, access: 'offline' }]), [true, true, true, true], 'a list that is not online answers nothing');
+  // the default rule is unchanged: any online record covers any event in its years
+  assert.deepStrictEqual(gaps(null, ['births']), [false, false, false, true]);
+  assert.deepStrictEqual(gaps('any', ['emigration']), [false, false, false, true]);
+  // rows: the emigration list sits after deaths and before censuses
+  const m = core.normalize(file(null, ['other', 'census', 'emigration', 'deaths', 'births']));
+  assert.deepStrictEqual(core.timelineLayout(m.places[0], m, { W: 800 }).rows.map(r => r.type), ['births', 'deaths', 'emigration', 'census', 'other']);
+  assert.strictEqual(core.recordGroups(m)[0].items.map(x => x.rec.type).join(), 'births,deaths,emigration,census,other');
+  // an older file that entered the list as "other" with a title still works, in the Other row, and (being "other") does not answer under same_type
+  const old = core.normalize(file('same_type', [{ type: 'other', title: 'Hamburg passenger lists', from: 1850, to: 1934, access: 'indexed_scans' }]));
+  const T = core.timelineLayout(old.places[0], old, { W: 800 });
+  assert.deepStrictEqual(T.rows.map(r => r.label), ['Other']);
+  assert.strictEqual(core.recordTitle(old.places[0].records[0], old), 'Hamburg passenger lists');
+  assert.strictEqual(core.search(old, 'passenger').records.length, 1);
+  assert.deepStrictEqual(old.people[0].events.map(e => e.gap), [true, true, false, true]);
+  assert.deepStrictEqual(core.normalize(file(null, [{ type: 'other', title: 'Hamburg passenger lists', from: 1850, to: 1934, access: 'indexed_scans' }])).people[0].events.map(e => e.gap), [false, false, false, true]);
 });
 console.log(n + ' checks passed (' + path.basename(file) + ': ' + M.places.length + ' places, ' + M.people.length + ' people)');

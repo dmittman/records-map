@@ -18,7 +18,7 @@ import sys
 
 SUPPORTED_MAJOR = 1
 ACCESS = ["indexed_scans", "scans", "index", "offline", "unknown", "none", "lost"]
-RECORD_TYPES = ["births", "marriages", "deaths", "census", "residents", "directories", "land", "cemetery",
+RECORD_TYPES = ["births", "marriages", "deaths", "emigration", "census", "residents", "directories", "land", "cemetery",
                 "court", "military", "immigration", "holocaust", "memorial_book", "other"]
 EVENT_TYPES = ["birth", "baptism", "marriage", "divorce", "death", "burial", "residence", "census",
                "emigration", "immigration", "other"]

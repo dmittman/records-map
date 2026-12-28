@@ -27,7 +27,7 @@ You have been asked to write or update a Records Map data file, or to deploy the
    ```
 
 2. For each place, give `id`, `name`, `lat`, `lon`, and what you know of `alt_names`, `modern_name`, `jurisdictions`, `notes`, `records`.
-3. For each record series, give `type` and `access`, and what you know of `from`, `to`, `community`, `repository`, `reference`, `site`, `urls`, `index_urls`, `notes`, `verified`.
+3. For each record series, give `type` (for a passenger departure list kept at a port or by an emigration office, `emigration`; for an arrival list, `immigration`; do not file either under `other`) and `access`, and what you know of `from`, `to`, `community`, `repository`, `reference`, `site`, `urls`, `index_urls`, `notes`, `verified`.
 4. Add `people` only when asked to. Each event's `place` must be the `id` of a place in the file. When an event's place is unknown, or known only as a country or region, leave `place` out and put what is known in `place_name`; do not guess a town. A person with no placed event is valid: the search box finds them, and they are not on the map.
    A place where people lived and no records have been looked for is entered with `"records": []`. That is the point of the tool: it shows the gap.
 5. Run the validator. Fix every `ERROR`. Read every `WARN` and fix it or tell the user why it stands. Run it once more with `--unknown` and correct any misspelled field names it lists.
