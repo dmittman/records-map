@@ -6,6 +6,10 @@ The tool's version and the data schema's version are numbered separately. The sc
 
 First version as a standalone tool, made from the single-page draft of 27 Dec 2026.
 
+### Fixed
+
+- On an iPhone, dragging a zoomed timeline with one finger moves it through the years. The redraw during the drag used to remove the element under the finger, so Safari lost track of the finger and took the next one for half of a pinch.
+
 ### Added
 
 - A chosen person's events are listed in every place tied to them, and clicking their name in a place opens their details instead of clearing them.

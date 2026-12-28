@@ -832,7 +832,15 @@ function mount(container, raw, basemap) {
     var fa = inner ? a.getAttribute('data-act') : null, fv = inner ? (a.getAttribute('data-i') || a.getAttribute('data-t')) : null;
     Array.prototype.forEach.call(pane.querySelectorAll('.rm-tlbox'), function (b) {
       var p = M.placeById[b.getAttribute('data-place')], h = b.querySelector('.rm-tlsvg');
-      if (p && h) h.innerHTML = timeline(p, span);
+      if (!p || !h) return;
+      var kept = tdrag && tdrag.box === b && tdrag.held && h.contains(tdrag.held) ? tdrag.held : null;
+      if (!kept) { h.innerHTML = timeline(p, span); return; }
+      // A finger is on the old drawing. Safari stops reporting a finger once the element under it is removed, so the
+      // old drawing stays in the page, invisible, until the finger is lifted.
+      Array.prototype.slice.call(h.children).forEach(function (n) { if (n !== kept) h.removeChild(n); });
+      kept.setAttribute('class', 'rm-tlheld'); kept.setAttribute('aria-hidden', 'true');
+      var fresh = doc.createElement('div'); fresh.innerHTML = timeline(p, span);
+      while (fresh.firstChild) h.appendChild(fresh.firstChild);
     });
     markSegs(); tlMarkControls();
     if (inner) {
@@ -857,10 +865,18 @@ function mount(container, raw, basemap) {
   }
   var tp = new Map(), tdrag = null, tlMoved = false;
   var tlBoxOf = function (t) { return t && t.closest && !t.closest('.rm-tlctl') ? t.closest('.rm-tlbox') : null; };
+  function tlDragEnd() {
+    if (!tdrag) return;
+    var held = tdrag.held;
+    tdrag.box.classList.remove('rm-drag'); tdrag = null;
+    if (held && held.getAttribute('class') === 'rm-tlheld' && held.parentNode) held.parentNode.removeChild(held);
+  }
   pane.addEventListener('pointerdown', function (e) {
     var box = tlBoxOf(e.target);
     if (!box || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    if (!tp.size) { tlMoved = false; tdrag = {box: box, sx: e.clientX}; }
+    // the first finger down starts afresh, whatever became of the fingers before it
+    if (e.isPrimary && tp.size) { tp.clear(); tlDragEnd(); }
+    if (!tp.size) { tlMoved = false; tdrag = {box: box, sx: e.clientX, held: e.target.closest('.rm-tl')}; }
     tp.set(e.pointerId, [e.clientX, e.clientY]);
   });
   pane.addEventListener('pointermove', function (e) {
@@ -883,9 +899,9 @@ function mount(container, raw, basemap) {
     }
   });
   ['pointerup', 'pointercancel'].forEach(function (n) {
-    pane.addEventListener(n, function (e) {
+    win.addEventListener(n, function (e) {
       tp.delete(e.pointerId);
-      if (!tp.size && tdrag) { tdrag.box.classList.remove('rm-drag'); tdrag = null; }
+      if (!tp.size) tlDragEnd();
     });
   });
   pane.addEventListener('wheel', function (e) {
