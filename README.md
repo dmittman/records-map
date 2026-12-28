@@ -29,9 +29,10 @@ and open `http://localhost:8000/`.
 
 ## Using the page
 
-- **Map.** Drag to move. Pinch, scroll, or use **+** and **−** to zoom; **◎** shows everything again. Select a dot to see the place. The dot's color is the best access among that place's records. From the keyboard: Tab to the map or to a place, arrow keys to move, **+** and **−** to zoom, Enter to select.
+- **Map.** Drag to move. To zoom, pinch, use **+** and **−**, or hold Ctrl (⌘ on a Mac) and scroll. An ordinary scroll over the map scrolls the page, and a short "Hold Ctrl to zoom" hint appears; **◎** shows everything again. Select a dot to see the place. The dot's color is the best access among that place's records. From the keyboard: Tab to the map or to a place, arrow keys to move, **+** and **−** to zoom, Enter to select.
 - **Search.** Type part of a place's name (any of its names), a surname, a person's name, or a four-digit year. A year shows the places with a record that covers it, and draws a red line on the timelines.
 - **Timeline.** One row per type of record, colored by access. Select a bar to show only that record in the list below; select a row's name to show only that type. **Clear filter** brings the whole list back.
+- **Zooming the timeline.** It starts with the whole span in view. **+** and **−** zoom, down to a window of about ten years, and **Reset** shows everything again. You can also pinch, or hold Ctrl (⌘ on a Mac) and scroll, to zoom about the pointer. When zoomed, drag sideways to move through the years, or use Shift and scroll, or a sideways scroll. From the keyboard, with the timeline focused: left and right arrows move, **+** and **−** zoom, **0** or Home resets. The axis changes its spacing as you zoom (from 50 years down to 1), clusters in the People row come apart, and a bar that runs past an edge is cut there with a small notch. The zoom belongs to the place: it is kept while you filter, switch Gaps, or choose a person, and dropped when you choose another place. In a person's view, the timelines of that person's places zoom together.
 - **People.** Choosing a person rings their places on the map, dims the others, and draws labeled lines for their dated events on the timelines (solid for events at that place, dashed for events elsewhere). **Clear person** removes them. Each place lists the people tied to it.
 - **Gaps.** The **Gaps** button is a switch, like **Today's borders**. Turned on, it rings in red each place to go after (a wider ring for more events), dims the rest, and, when no place is selected, lists those places: the ones where a person's dated event falls in a year that no online record covers (most such events first), and the ones that have people and no records noted at all. It stays on while you select places, people, or years, and adds to those filters; press it again to turn it off.
 - **Hollow dots.** A place with people and no records noted is drawn as a hollow, dashed dot.
@@ -138,7 +139,7 @@ Node is needed only for these checks, not to build or use the tool.
 
 - The basemap covers Central and Eastern Europe (longitude 5 to 38 east, latitude 40.5 to 58.5 north). Places outside it are drawn on empty water; supply another basemap for other regions.
 - The access categories are fixed at seven; their labels and colors can be changed.
-- While the pointer is over the map, scrolling zooms the map instead of moving the page.
+- On a touch screen, a finger on the map moves the map, not the page (as in the first draft); scroll the page from outside the map. On a timeline, a vertical swipe scrolls the page and a sideways one moves the timeline.
 
 ## Credits
 
@@ -146,9 +147,13 @@ Map outlines (coastlines, rivers, lakes, and today's borders) are from [Natural 
 
 ## Prior art and acknowledgments
 
-<!-- TO BE WRITTEN. Left empty on purpose: credit for earlier tools this one learned from, and how it differs from them, goes here. -->
+records-map stands on ideas that others worked out first. No code or data was copied from any of them, but they deserve the credit for the idea.
 
-*This section is to be written.*
+The closest is [Zeydele](https://zeydele.com/), Leo Katz's finding aid, whose town pages show "What survives, by decade": a grid of births, marriages, and deaths marked as online, catalogued only, or indexed, with the archive and shelfmark for each book. Our color-coded timeline and click-to-filter record list follow the same idea. Miriam Weiner's [Routes to Roots Foundation](https://www.rtrfoundation.org/) archive database established the town-by-town inventory of surviving records. The [JRI-Poland Town Explorer](https://jri-poland.org/town/) and [Geneteka](https://geneteka.genealodzy.pl/) each show what exists or is indexed for a locality. [Duck Inspector](https://inspector.duckarchive.com/en) links archive references to wherever the scans live. The [Gesher Galicia Map Room](https://maps.geshergalicia.org/) and the [Meyers Gazetteer](https://www.meyersgaz.org/) show how much a historical map adds to place research. The FamilySearch Research Wiki's "index only" and "index & images" labels shaped our vocabulary for access.
+
+records-map differs in scope. Those are large, hosted databases that cover every town in a region. records-map is a small static page that you host yourself, driven by one JSON file that you write about the places your own family came from. One schema ties together a family's places, the record sets for each, and the people being researched, so a person's dated events can be drawn against what survives and the gaps stand out. It is a notebook for one family's research, not a catalogue, and no substitute for the sources above; use them to fill it in.
+
+If we have missed a project that belongs here, please open an issue.
 
 ## License
 

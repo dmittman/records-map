@@ -14,6 +14,7 @@ First version as a standalone tool, made from the single-page draft of 27 Dec 20
 - Two builds: a loader (`records-map.js`, `records-map.css`, and a data file named in a `data-records-map` attribute) for adding the map to a website, and one self-contained HTML file.
 - Gaps: a **Gaps** view listing the places where people's dated events fall in years with no online record, and the places with people and no records at all; a **People** row of ticks on each place's timeline, red where there is no online record; hollow dots for places with people and no records; a **No place yet** list of people not tied to any place. `site.gap_rule` chooses whether any record type or only the matching type closes a gap.
 - Licensed under the Apache License 2.0 (`LICENSE`, `NOTICE`).
+- The timeline can be zoomed and moved sideways: **+**, **−**, and **Reset** buttons; pinch, or Ctrl/⌘ and the wheel, to zoom about the pointer; drag, Shift and the wheel, or a sideways scroll to move; arrow keys, **+**, **−**, **0**, and Home from the keyboard. It zooms in to about ten years and never out past the full span. The axis spacing adapts (50, 20, 10, 5, 2, or 1 years), the People row's ticks are grouped again for the visible scale, and bars that run past an edge are cut and notched. The zoom is kept per place.
 - People: they can be searched; choosing one rings their places on the map and draws their dated events as labeled lines on the timelines; each place lists its people. All of this is absent when the data has no people.
 - Selecting a bar on the timeline, or a row's name, filters the list of records, with a **Clear filter** button.
 - A note under the legend saying that its colors apply to the whole page.
@@ -23,6 +24,7 @@ First version as a standalone tool, made from the single-page draft of 27 Dec 20
 
 ### Changed from the draft
 
+- The mouse wheel no longer zooms the map on its own: an ordinary scroll over the map scrolls the page, and a brief hint ("Hold Ctrl to zoom", or ⌘ on Apple devices) appears. Ctrl or ⌘ with the wheel, or a trackpad pinch, zooms. Dragging and the **+** and **−** buttons are unchanged.
 - Selecting a bar on the timeline no longer scrolls the page to the record.
 - Timelines are drawn at the width of the screen, so their lettering stays readable on a phone; on a narrow screen each row's name is above its bars.
 - Styles are scoped to the map's container, so the map can sit inside another site's page.

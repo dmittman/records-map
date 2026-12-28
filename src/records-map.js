@@ -40,7 +40,7 @@ var STR = {
   all_places: 'All places',
   borders: 'Today\u2019s borders',
   zoom_in: 'Zoom in', zoom_out: 'Zoom out', zoom_fit: 'Show all places',
-  map_label: 'Map of the places with records. Drag to move; pinch, scroll, or use the buttons to zoom.',
+  map_label: 'Map of the places with records. Drag to move; pinch, hold Ctrl or Command and scroll, or use the buttons to zoom.',
   legend_note: 'The same colors are used everywhere on this page: the dots on the map, the bars on each place\u2019s timeline, the place details, and the list of records.',
   places_heading: 'The places',
   people_heading: 'The people',
@@ -52,8 +52,8 @@ var STR = {
   clear_filter: 'Clear filter',
   clear_person: 'Clear person',
   person_details: 'Person\u2019s details',
-  person_chip: 'Showing {name}: places tied to this person are ringed; lines on the timelines mark dated events.',
-  person_key: 'Lines mark events in the life of {name}; dashed lines are events at other places.',
+  person_chip: 'Places tied to {name} are ringed; lines on the timelines mark their dated events.',
+  person_key: 'Lines mark events in the life of {name}; dashed lines are events that took place somewhere other than here.',
   events_heading: 'Events',
   person_places_heading: 'Records in this person\u2019s places',
   no_dated: 'No dated records are listed here.',
@@ -81,6 +81,10 @@ var STR = {
   people_row: 'People',
   ticks_key: 'Ticks in the People row are dated events of people at this place; a red tick falls in a year with no online record.',
   place_gaps: '{n} of {total} dated events of people here fall in years with no online record.',
+  tl_zoom_in: 'Zoom in on the timeline', tl_zoom_out: 'Zoom out on the timeline', tl_reset: 'Reset', tl_reset_label: 'Show the whole timeline',
+  tl_box: '{label}. Left and right arrows move through the years; plus and minus zoom; 0 or Home shows everything.',
+  tl_hint: 'Zoom with + and \u2212, with a pinch, or with Ctrl or \u2318 and the scroll wheel; when zoomed, drag sideways to move through the years.',
+  wheel_hint_ctrl: 'Hold Ctrl to zoom', wheel_hint_cmd: 'Hold \u2318 to zoom',
   months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 };
 
@@ -325,7 +329,36 @@ function yearSpan(places, events) {
   if (y1 - y0 < 40) y1 = y0 + 40;
   return [y0, y1];
 }
+// The timeline's visible window, in years. It is never wider than the full span [y0, y1], never narrower than
+// minSpan years (or the full span, if that is shorter), and never runs past either end.
+var TL_MIN_SPAN = 10, TICK_STEPS = [1, 2, 5, 10, 20, 50, 100, 200];
+function clampWindow(v0, v1, y0, y1, minSpan) {
+  var full = y1 - y0, w = Math.min(full, Math.max(Math.min(minSpan == null ? TL_MIN_SPAN : minSpan, full), v1 - v0));
+  if (!(w > 0) || !isFinite(v0)) return [y0, y1];
+  var a = Math.max(y0, Math.min(y1 - w, v0));
+  return [a, a + w];
+}
+// Zoom by a factor (less than 1 zooms in) keeping the anchor year where it is on the screen.
+function zoomWindow(win, full, factor, anchor, minSpan) {
+  var w = win[1] - win[0], a = anchor == null ? (win[0] + win[1]) / 2 : Math.max(win[0], Math.min(win[1], anchor)), fr = (a - win[0]) / w;
+  var nw = Math.min(full[1] - full[0], Math.max(Math.min(minSpan == null ? TL_MIN_SPAN : minSpan, full[1] - full[0]), w * factor));
+  return clampWindow(a - fr * nw, a - fr * nw + nw, full[0], full[1], minSpan);
+}
+function panWindow(win, full, years) { return clampWindow(win[0] + years, win[1] + years, full[0], full[1], 0); }
+// The smallest spacing of axis labels, in years, that leaves each at least minPx pixels.
+function tickStep(years, px, minPx) {
+  for (var i = 0; i < TICK_STEPS.length; i++) if (px / (years / TICK_STEPS[i]) >= (minPx || 40)) return TICK_STEPS[i];
+  return TICK_STEPS[TICK_STEPS.length - 1];
+}
+// What a turn of the wheel does. Over the map or a timeline it zooms only with Ctrl or Command held (which is also
+// how a pinch on a trackpad arrives); otherwise the page scrolls as usual. Returns the zoom factor, or 0 for "leave it".
+function wheelZoom(e, strength, limit) {
+  if (!e || !(e.ctrlKey || e.metaKey)) return 0;
+  var dy = (e.deltaY || 0) * (e.deltaMode === 1 ? 16 : 1);
+  return Math.exp(Math.max(-limit, Math.min(limit, dy)) * strength);
+}
 // Geometry of one place's timeline, in pixels, for a drawing W wide.
+// o.v0 and o.v1, if given, are the visible window; everything is laid out for that window.
 // o: {W, y0, y1, events:[{t, text, here, title}], year}
 function timelineLayout(place, model, o) {
   o = o || {};
@@ -337,7 +370,9 @@ function timelineLayout(place, model, o) {
   var span = o.y0 != null && o.y1 != null ? [o.y0, o.y1] : yearSpan([place], evs.filter(function (e) { return e.here; }).concat(tk));
   var y0 = span[0], y1 = span[1];
   var LW = narrow ? 0 : Math.min(170, Math.round(W * 0.2)), x0 = LW + (narrow ? 8 : 0), x1 = W - 14;
-  var x = function (y) { return yearToX(y, y0, y1, x0, x1); };
+  var vw = o.v0 != null && o.v1 != null ? clampWindow(o.v0, o.v1, y0, y1) : [y0, y1], v0 = vw[0], v1 = vw[1], EPS = 1e-6;
+  var zoomed = v0 > y0 + EPS || v1 < y1 - EPS;
+  var x = function (y) { return yearToX(y, v0, v1, x0, x1); };
   var RH = narrow ? 28 : 22, BH = RH - 7;
 
   var rows = [];
@@ -353,7 +388,7 @@ function timelineLayout(place, model, o) {
   });
 
   // person's events: labels in as many rows as needed so they do not overlap
-  var marks = evs.filter(function (e) { return e.t >= y0 && e.t <= y1; }).map(function (e) {
+  var marks = evs.filter(function (e) { return e.t >= v0 && e.t <= v1; }).map(function (e) {
     var w = e.text.length * 6.6 + 10, cx = x(e.t);
     return {t: e.t, text: e.text, here: !!e.here, title: e.title || e.text, x: cx, w: w, lx: Math.max(w / 2 + 1, Math.min(W - w / 2 - 1, cx)), row: 0};
   }).sort(function (a, b) { return a.x - b.x; });
@@ -367,10 +402,11 @@ function timelineLayout(place, model, o) {
 
   var y = top, people = null;
   if (tk.length) {
-    // one tick per 12 pixels; events that bunch share a tick and show a count
+    // one tick per 12 pixels of the visible window; events that bunch share a tick and show a count,
+    // so a cluster comes apart as the timeline is zoomed in
     var buckets = {}, BW = 12;
     tk.forEach(function (k) {
-      if (k.t < y0 || k.t > y1) return;
+      if (k.t < v0 || k.t > v1) return;
       var b = Math.floor((x(k.t) - x0) / BW), c = buckets[b] || (buckets[b] = {x: x0 + b * BW + BW / 2, n: 0, gaps: 0, names: []});
       c.n++; if (k.gap) c.gaps++; if (c.names.length < 8) c.names.push(k.label || '');
     });
@@ -381,16 +417,22 @@ function timelineLayout(place, model, o) {
   rows.forEach(function (row) {
     if (narrow && row.first) { row.labelY = y + 12; y += 17; } else if (row.first) row.labelY = y + BH - 3;
     row.y = y; row.h = BH;
-    row.segs = row.recs.map(function (r) { var a = x(r.from), b = Math.max(x(r.end + 1), a + (narrow ? 9 : 6)); return {i: r.i, rec: r, x: a, w: b - a}; });
+    // a bar that runs past an edge of the window is cut there and marked (cl, cr); one wholly outside is left out
+    row.segs = [];
+    row.recs.forEach(function (r) {
+      if (r.end + 1 <= v0 + EPS || r.from >= v1 - EPS) return;
+      var a = x(r.from), b = Math.max(x(r.end + 1), a + (narrow ? 9 : 6)), cl = r.from < v0 - EPS, cr = r.end + 1 > v1 + EPS;
+      if (cl) a = x0;
+      if (cr) b = x1;
+      row.segs.push({i: r.i, rec: r, x: a, w: Math.max(2, b - a), cl: cl, cr: cr});
+    });
     y += RH;
   });
   var bottom = y + 2, H = bottom + 22;
-  var yrs = y1 - y0, steps = [5, 10, 20, 25, 50, 100, 200], step = 200;
-  for (var s = 0; s < steps.length; s++) if ((x1 - x0) / (yrs / steps[s]) >= 40) { step = steps[s]; break; }
-  var ticks = [];
-  for (var ty = Math.ceil(y0 / step) * step; ty <= y1; ty += step) ticks.push({year: ty, x: x(ty)});
-  return {W: W, H: H, y0: y0, y1: y1, x0: x0, x1: x1, LW: LW, narrow: narrow, top: top, bottom: bottom, rows: rows, people: people, ticks: ticks, marks: marks,
-    yearX: o.year != null && o.year >= y0 && o.year <= y1 ? x(o.year + 0.5) : null, x: x};
+  var step = tickStep(v1 - v0, x1 - x0, 40), ticks = [];
+  for (var ty = Math.ceil((v0 - EPS) / step) * step; ty <= v1 + EPS; ty += step) ticks.push({year: ty, x: x(ty)});
+  return {W: W, H: H, y0: y0, y1: y1, v0: v0, v1: v1, zoomed: zoomed, step: step, x0: x0, x1: x1, LW: LW, narrow: narrow, top: top, bottom: bottom, rows: rows, people: people, ticks: ticks, marks: marks,
+    yearX: o.year != null && o.year + 0.5 >= v0 && o.year + 0.5 <= v1 ? x(o.year + 0.5) : null, x: x};
 }
 // Mercator, in map units.
 var K = 60;
@@ -406,7 +448,7 @@ var core = {
   VERSION: VERSION, ACCESS_ORDER: ACCESS_ORDER, DEFAULT_ACCESS: DEFAULT_ACCESS, DEFAULT_TYPES: DEFAULT_TYPES, DEFAULT_EVENTS: DEFAULT_EVENTS, STR: STR,
   esc: esc, norm: norm, safeUrl: safeUrl, isColor: isColor, parseDate: parseDate, formatDate: formatDate, normalize: normalize, bestAccess: bestAccess,
   covers: covers, yearsText: yearsText, recordTitle: recordTitle, search: search, filterRecords: filterRecords, yearToX: yearToX, yearSpan: yearSpan,
-  timelineLayout: timelineLayout, hasOnline: hasOnline, isGapPlace: isGapPlace, gapPlaces: gapPlaces, mx: mx, my: my, fitBox: fitBox, jurisdictionText: jurisdictionText
+  timelineLayout: timelineLayout, clampWindow: clampWindow, zoomWindow: zoomWindow, panWindow: panWindow, tickStep: tickStep, wheelZoom: wheelZoom, TL_MIN_SPAN: TL_MIN_SPAN, hasOnline: hasOnline, isGapPlace: isGapPlace, gapPlaces: gapPlaces, mx: mx, my: my, fitBox: fitBox, jurisdictionText: jurisdictionText
 };
 
 /* ------------------------------------------------------------------ *
@@ -440,6 +482,7 @@ function mount(container, raw, basemap) {
     (basemap ? '<button type="button" class="rm-bord" aria-pressed="false">' + esc(S.borders) + '</button>' : '') + '</div>' +
     '<div class="rm-chip" hidden></div>' +
     '<div class="rm-mapbox"><svg class="rm-map" tabindex="0" role="group" aria-label="' + esc(S.map_label) + '"><g class="rm-base"></g><g class="rm-over"></g><g class="rm-fix"></g></svg>' +
+    '<div class="rm-wheelhint" aria-hidden="true">' + esc(/Mac|iPhone|iPad|iPod/.test((win.navigator && (win.navigator.platform || win.navigator.userAgent)) || '') ? S.wheel_hint_cmd : S.wheel_hint_ctrl) + '</div>' +
     '<div class="rm-zoom"><button type="button" class="rm-zi" aria-label="' + esc(S.zoom_in) + '">+</button><button type="button" class="rm-zo" aria-label="' + esc(S.zoom_out) + '">\u2212</button><button type="button" class="rm-zf" aria-label="' + esc(S.zoom_fit) + '">\u25ce</button></div></div>' +
     '<div class="rm-legend">' + ACCESS_ORDER.map(function (a) { return '<span title="' + esc(M.access[a].description) + '">' + sw(a) + esc(M.access[a].label) + '</span>'; }).join('') +
     (hasPeople ? '<span><i class="rm-sw rm-sw-people"></i>' + esc(S.no_records_people) + '</span>' : '') + '</div>' +
@@ -449,7 +492,7 @@ function mount(container, raw, basemap) {
 
   var $ = function (s) { return container.querySelector(s); };
   var svg = $('.rm-map'), base = $('.rm-base'), over = $('.rm-over'), pane = $('.rm-pane'), q = $('.rm-q'), chip = $('.rm-chip'), bord = $('.rm-bord'), fix = $('.rm-fix'), gapsBtn = $('.rm-gaps');
-  var st = {sel: null, person: null, year: null, hits: null, res: null, filter: null, gaps: false, view: {x: 0, y: 0, k: 1}, borders: M.borders};
+  var st = {sel: null, person: null, year: null, hits: null, res: null, filter: null, gaps: false, tl: null, view: {x: 0, y: 0, k: 1}, borders: M.borders};
 
   /* ---- map ---- */
   var path = function (r, close) { return 'M' + r.map(function (p) { return mx(p[0]).toFixed(1) + ' ' + my(p[1]).toFixed(1); }).join('L') + (close ? 'Z' : ''); };
@@ -572,7 +615,18 @@ function mount(container, raw, basemap) {
     }
   });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { svg.addEventListener(n, function (e) { pts.delete(e.pointerId); if (timer) renderMap(); }); });
-  svg.addEventListener('wheel', function (e) { e.preventDefault(); var r = svg.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top, false); nudge(30); }, {passive: false});
+  // The wheel zooms the map only with Ctrl or Command held; without it the page scrolls, and a short hint says how.
+  var hintEl = $('.rm-wheelhint'), hintTimer = 0;
+  svg.addEventListener('wheel', function (e) {
+    var f = wheelZoom(e, -0.012, 30);
+    if (!f) {
+      if (hintEl) { hintEl.classList.add('rm-show'); clearTimeout(hintTimer); hintTimer = setTimeout(function () { hintEl.classList.remove('rm-show'); }, 1100); }
+      return;
+    }
+    e.preventDefault();
+    if (hintEl) hintEl.classList.remove('rm-show');
+    var r = svg.getBoundingClientRect(); zoomAt(f, e.clientX - r.left, e.clientY - r.top, false); nudge(30);
+  }, {passive: false});
   var mid = function (f) { var s = size(); zoomAt(f, s[0] / 2, s[1] / 2); };
   $('.rm-zi').addEventListener('click', function () { mid(1.5); });
   $('.rm-zo').addEventListener('click', function () { mid(1 / 1.5); });
@@ -608,11 +662,27 @@ function mount(container, raw, basemap) {
       return {t: e.t, text: e.short, here: e.place === place.id, title: e.label + ', ' + e.dateText + (e.placeName ? ', ' + e.placeName : '') + (e.notes ? ': ' + e.notes : '')};
     });
   }
+  // The timeline's zoom belongs to the selected place (or, in a person's view, to that person): it is dropped
+  // when another is chosen, and kept through every other redrawing of the pane.
+  var tlGeo = {};
+  function tlKey() { return st.sel ? 'p:' + st.sel.id : st.person ? 'r:' + st.person.id : ''; }
+  function tlWindow() { if (st.tl && st.tl.key !== tlKey()) st.tl = null; return st.tl; }
+  function personSpan(pr) { return yearSpan(pr.places.map(function (id) { return M.placeById[id]; }), pr.events.filter(function (e) { return e.place; })); }
+  function tlControls() {
+    return '<div class="rm-tlctl"><button type="button" data-act="tl-in" aria-label="' + esc(S.tl_zoom_in) + '">+</button><button type="button" data-act="tl-out" aria-label="' + esc(S.tl_zoom_out) + '">\u2212</button>' +
+      '<button type="button" data-act="tl-reset" aria-label="' + esc(S.tl_reset_label) + '">' + esc(S.tl_reset) + '</button></div>';
+  }
+  function tlBox(p, span, controls) {
+    var t = timeline(p, span);
+    return t ? '<div class="rm-tlbox" tabindex="0" role="group" data-place="' + esc(p.id) + '" aria-label="' + esc(fmt(S.tl_box, {label: fmt(S.timeline_label, {name: p.name})})) + '">' + (controls ? tlControls() : '') + '<div class="rm-tlsvg">' + t + '</div></div>' : '';
+  }
   function timeline(p, span) {
-    var o = {W: tlWidth(), events: personEvents(p), year: st.year, ticks: p.events.map(function (k) { return {t: k.t, gap: k.gap, label: k.person.name + ' ' + k.e.short}; })};
+    var zw = tlWindow();
+    var o = {W: tlWidth(), v0: zw ? zw.v0 : null, v1: zw ? zw.v1 : null, events: personEvents(p), year: st.year, ticks: p.events.map(function (k) { return {t: k.t, gap: k.gap, label: k.person.name + ' ' + k.e.short}; })};
     if (span) { o.y0 = span[0]; o.y1 = span[1]; }
     var T = timelineLayout(p, M, o);
     if (!T) return '';
+    tlGeo[p.id] = {W: T.W, x0: T.x0, x1: T.x1, v0: T.v0, v1: T.v1, y0: T.y0, y1: T.y1};
     var f = function (n) { return n.toFixed(1); };
     var s = '<svg class="rm-tl' + (T.narrow ? ' rm-narrow' : '') + '" data-place="' + esc(p.id) + '" width="' + T.W + '" height="' + T.H + '" viewBox="0 0 ' + T.W + ' ' + T.H + '" role="group" aria-label="' + esc(fmt(S.timeline_label, {name: p.name})) + '">';
     T.ticks.forEach(function (t) { s += '<line class="rm-tick" x1="' + f(t.x) + '" x2="' + f(t.x) + '" y1="' + T.top + '" y2="' + T.bottom + '"/><text class="rm-axis" x="' + f(t.x) + '" y="' + (T.H - 6) + '">' + t.year + '</text>'; });
@@ -630,6 +700,9 @@ function mount(container, raw, basemap) {
       row.segs.forEach(function (g) {
         var r = g.rec, tip = recordTitle(r, M) + ', ' + yearsText(r, S) + ': ' + M.access[r.access].label;
         s += '<rect class="rm-seg" tabindex="0" role="button" aria-pressed="false" data-act="seg" data-i="' + r.i + '" aria-label="' + esc(tip) + '" x="' + f(g.x) + '" y="' + row.y + '" width="' + f(g.w) + '" height="' + row.h + '" rx="1.5" style="fill:' + col(r.access) + '"' + (r.access === 'none' || r.access === 'lost' ? ' stroke-dasharray="3 2"' : '') + '><title>' + esc(tip) + '</title></rect>';
+        var m = row.y + row.h / 2, e = g.x + g.w;
+        if (g.cl) s += '<path class="rm-more" d="M' + f(g.x + 1.5) + ' ' + m + 'L' + f(g.x + 7) + ' ' + (row.y + 2.5) + 'L' + f(g.x + 7) + ' ' + (row.y + row.h - 2.5) + 'Z"/>';
+        if (g.cr) s += '<path class="rm-more" d="M' + f(e - 1.5) + ' ' + m + 'L' + f(e - 7) + ' ' + (row.y + 2.5) + 'L' + f(e - 7) + ' ' + (row.y + row.h - 2.5) + 'Z"/>';
       });
     });
     if (T.yearX != null) s += '<line class="rm-yr" x1="' + f(T.yearX) + '" x2="' + f(T.yearX) + '" y1="' + (T.top - 2) + '" y2="' + T.bottom + '"><title>' + st.year + '</title></line>';
@@ -664,8 +737,8 @@ function mount(container, raw, basemap) {
       (!p.records.length && p.people.length ? '<p class="rm-gapnote"><i class="rm-sw rm-sw-people"></i>' + esc(S.no_records_people) + '.</p>' : '') +
       (p.gaps && p.records.length ? '<p class="rm-gapnote">' + esc(fmt(S.place_gaps, {n: p.gaps, total: p.events.length})) + '</p>' : '') +
       (function () {
-        var t = timeline(p);
-        return t ? t + (p.records.some(function (r) { return r.from != null; }) ? '<p class="rm-hint">' + esc(S.timeline_hint) + '</p>' : '') + (p.events.length ? '<p class="rm-key"><span class="rm-keytick"></span>' + esc(S.ticks_key) + '</p>' : '') + personKey() : '';
+        var t = tlBox(p, null, true);
+        return t ? t + '<p class="rm-hint">' + (p.records.some(function (r) { return r.from != null; }) ? esc(S.timeline_hint) + ' ' : '') + esc(S.tl_hint) + '</p>' + (p.events.length ? '<p class="rm-key"><span class="rm-keytick"></span>' + esc(S.ticks_key) + '</p>' : '') + personKey() : '';
       })() +
       (p.people.length ? '<' + H3 + ' class="rm-h3">' + esc(S.people_here) + '</' + H3 + '><ul class="rm-people" tabindex="0" aria-label="' + esc(S.people_here) + '">' + p.people.map(function (pr) { return personLine(pr, p); }).join('') + '</ul>' : '') +
       '<' + H3 + ' class="rm-h3">' + esc(S.records_heading) + '</' + H3 + '><div class="rm-recs"></div>';
@@ -678,11 +751,108 @@ function mount(container, raw, basemap) {
     var allRecs = filterRecords(p, M, null), shown = filterRecords(p, M, st.filter);
     box.innerHTML = (st.filter ? '<div class="rm-filter" role="status"><span>' + esc(fmt(S.filter_status, {n: shown.length, total: allRecs.length})) + '</span> <button type="button" data-act="clear-filter">' + esc(S.clear_filter) + '</button></div>' : '') +
       (allRecs.length ? shown.map(function (r) { return card(r); }).join('') : '<p>' + esc(S.records_none) + '</p>');
+    markSegs();
+  }
+  function markSegs() {
     Array.prototype.forEach.call(pane.querySelectorAll('.rm-seg'), function (s) {
-      var on = !!st.filter && st.filter.has(+s.getAttribute('data-i'));
+      var on = !!st.sel && !!st.filter && st.filter.has(+s.getAttribute('data-i'));
       s.classList.toggle('rm-hl', on); s.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
+  /* ---- timeline zoom and pan ---- */
+  function tlGeoNow() { var b = pane.querySelector('.rm-tlbox'); return b ? tlGeo[b.getAttribute('data-place')] : null; }
+  function tlMarkControls() {
+    var g = tlGeoNow(), zoomed = !!st.tl, atMin = !!g && g.v1 - g.v0 <= Math.min(TL_MIN_SPAN, g.y1 - g.y0) + 1e-6;
+    Array.prototype.forEach.call(pane.querySelectorAll('.rm-tlctl button'), function (b) {
+      var a = b.getAttribute('data-act'), off = a === 'tl-in' ? atMin : !zoomed;
+      b.setAttribute('aria-disabled', off ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(pane.querySelectorAll('.rm-tlbox'), function (b) { b.classList.toggle('rm-zoomed', zoomed); });
+  }
+  // Draw the timelines again for the current window, without touching the rest of the pane.
+  function tlRedraw() {
+    var span = st.sel ? null : st.person ? personSpan(st.person) : null;
+    var a = doc.activeElement, box = a && a.closest ? a.closest('.rm-tlbox') : null, inner = box && a !== box && !a.closest('.rm-tlctl');
+    var fa = inner ? a.getAttribute('data-act') : null, fv = inner ? (a.getAttribute('data-i') || a.getAttribute('data-t')) : null;
+    Array.prototype.forEach.call(pane.querySelectorAll('.rm-tlbox'), function (b) {
+      var p = M.placeById[b.getAttribute('data-place')], h = b.querySelector('.rm-tlsvg');
+      if (p && h) h.innerHTML = timeline(p, span);
+    });
+    markSegs(); tlMarkControls();
+    if (inner) {
+      var again = Array.prototype.filter.call(box.querySelectorAll('[data-act="' + fa + '"]'), function (n) { return (n.getAttribute('data-i') || n.getAttribute('data-t')) === fv; })[0];
+      (again || box).focus({preventScroll: true});
+    }
+  }
+  function tlSet(w, g) {
+    var full = w[0] <= g.y0 + 1e-6 && w[1] >= g.y1 - 1e-6;
+    if (full && !st.tl) return;
+    st.tl = full ? null : {key: tlKey(), v0: w[0], v1: w[1]};
+    tlRedraw();
+  }
+  function tlZoom(factor, anchor) { var g = tlGeoNow(); if (g) tlSet(zoomWindow([g.v0, g.v1], [g.y0, g.y1], factor, anchor), g); }
+  function tlPan(years) { var g = tlGeoNow(); if (g && st.tl) tlSet(panWindow([g.v0, g.v1], [g.y0, g.y1], years), g); }
+  function tlReset() { if (st.tl) { st.tl = null; tlRedraw(); } }
+  function tlYearAt(box, clientX) {
+    var g = tlGeo[box.getAttribute('data-place')], el2 = box.querySelector('.rm-tl');
+    if (!g || !el2) return null;
+    var r = el2.getBoundingClientRect(), px = (clientX - r.left) * (g.W / (r.width || g.W));
+    return g.v0 + (px - g.x0) / (g.x1 - g.x0) * (g.v1 - g.v0);
+  }
+  var tp = new Map(), tdrag = null, tlMoved = false;
+  var tlBoxOf = function (t) { return t && t.closest && !t.closest('.rm-tlctl') ? t.closest('.rm-tlbox') : null; };
+  pane.addEventListener('pointerdown', function (e) {
+    var box = tlBoxOf(e.target);
+    if (!box || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!tp.size) { tlMoved = false; tdrag = {box: box, sx: e.clientX}; }
+    tp.set(e.pointerId, [e.clientX, e.clientY]);
+  });
+  pane.addEventListener('pointermove', function (e) {
+    if (!tdrag || !tp.has(e.pointerId)) return;
+    var prev = Array.from(tp.values()).map(function (a) { return a.slice(); });
+    tp.set(e.pointerId, [e.clientX, e.clientY]);
+    var cur = Array.from(tp.values()), g = tlGeo[tdrag.box.getAttribute('data-place')];
+    if (!g) return;
+    var ypp = (g.v1 - g.v0) / (g.x1 - g.x0);
+    if (cur.length === 1) {
+      // a small movement is still a click, so that selecting a bar keeps working
+      if (!tlMoved && Math.abs(e.clientX - tdrag.sx) <= 5) return;
+      if (!tlMoved) { tlMoved = true; try { tdrag.box.setPointerCapture(e.pointerId); } catch (err) {} tdrag.box.classList.add('rm-drag'); }
+      tlPan(-(cur[0][0] - prev[0][0]) * ypp);
+    } else if (cur.length === 2) {
+      tlMoved = true;
+      var d0 = Math.abs(prev[0][0] - prev[1][0]) || 1, d1 = Math.abs(cur[0][0] - cur[1][0]) || 1, m0 = (prev[0][0] + prev[1][0]) / 2, m1 = (cur[0][0] + cur[1][0]) / 2;
+      var w = zoomWindow([g.v0, g.v1], [g.y0, g.y1], Math.max(0.5, Math.min(2, d0 / d1)), tlYearAt(tdrag.box, m1));
+      tlSet(panWindow(w, [g.y0, g.y1], -(m1 - m0) * (w[1] - w[0]) / (g.x1 - g.x0)), g);
+    }
+  });
+  ['pointerup', 'pointercancel'].forEach(function (n) {
+    pane.addEventListener(n, function (e) {
+      tp.delete(e.pointerId);
+      if (!tp.size && tdrag) { tdrag.box.classList.remove('rm-drag'); tdrag = null; }
+    });
+  });
+  pane.addEventListener('wheel', function (e) {
+    var box = tlBoxOf(e.target), g = box ? tlGeo[box.getAttribute('data-place')] : null;
+    if (!g) return;
+    var unit = e.deltaMode === 1 ? 16 : 1, dx = e.deltaX * unit, dy = e.deltaY * unit, f = wheelZoom(e, 0.01, 50);
+    if (f) { e.preventDefault(); tlZoom(f, tlYearAt(box, e.clientX)); }
+    else if (st.tl && (e.shiftKey || Math.abs(dx) > Math.abs(dy))) {
+      e.preventDefault();
+      tlPan((Math.abs(dx) > Math.abs(dy) ? dx : dy) * (g.v1 - g.v0) / (g.x1 - g.x0));
+    }
+  }, {passive: false});
+  pane.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || !e.target.closest || !e.target.closest('.rm-tlbox')) return;
+    var g = tlGeoNow(), k = e.key;
+    if (!g) return;
+    if (k === 'ArrowLeft' || k === 'ArrowRight') { if (!st.tl) return; tlPan((k === 'ArrowLeft' ? -0.2 : 0.2) * (g.v1 - g.v0)); }
+    else if (k === '+' || k === '=') tlZoom(0.5);
+    else if (k === '-' || k === '_') tlZoom(2);
+    else if (k === '0' || k === 'Home') tlReset();
+    else return;
+    e.preventDefault();
+  });
   function count(n, one, many) { return n === 1 ? S[one] : fmt(S[many], {n: n}); }
   function hitHTML(p, y, gaps) {
     var rs = p.records.filter(function (r) { return y == null || covers(r, y); }), meta;
@@ -723,7 +893,7 @@ function mount(container, raw, basemap) {
   }
   function personHTML(pr) {
     var tied = pr.places.map(function (id) { return M.placeById[id]; });
-    var span = yearSpan(tied, pr.events.filter(function (e) { return e.place; }));
+    var span = personSpan(pr);
     return '<div class="rm-ph"><' + H2 + ' class="rm-h2">' + esc(pr.name) + (pr.life ? ' <span class="rm-life">' + esc(pr.life) + '</span>' : '') + '</' + H2 + '><button type="button" data-act="clear-person">' + esc(S.clear_person) + '</button></div>' +
       (pr.alt_names.length ? '<p class="rm-subl">' + esc(S.also) + ' ' + esc(pr.alt_names.join(', ')) + '</p>' : '') +
       (pr.notes ? '<p>' + esc(pr.notes) + '</p>' : '') +
@@ -734,9 +904,9 @@ function mount(container, raw, basemap) {
           (e.gap ? ' \u00b7 <span class="rm-gaptxt">' + esc(S.gap_tag) + '</span>' : '') +
           (e.notes ? ' \u00b7 ' + esc(e.notes) : '') + (e.url ? ' \u00b7 <a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(S.open) + '</a>' : '') + '</li>';
       }).join('') + '</ul>' : '') +
-      (tied.length ? '<' + H3 + ' class="rm-h3">' + esc(S.person_places_heading) + '</' + H3 + '>' + personKey() + tied.map(function (p) {
+      (tied.length ? '<' + H3 + ' class="rm-h3">' + esc(S.person_places_heading) + '</' + H3 + '>' + personKey() + (span ? tlControls() : '') + tied.map(function (p) {
         return '<div class="rm-pt"><button type="button" class="rm-link rm-ptn" data-act="place" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button> <span class="rm-subl">' + esc(p.jurisdictions[0] || p.modern_name || '') + '</span>' +
-          (timeline(p, span) || '<p class="rm-meta">' + esc(S.no_dated) + '</p>') + '</div>';
+          (tlBox(p, span, false) || '<p class="rm-meta">' + esc(S.no_dated) + '</p>') + '</div>';
       }).join('') : '');
   }
   function renderChip() {
@@ -755,8 +925,9 @@ function mount(container, raw, basemap) {
   function renderPane() {
     paneW = pane.clientWidth;
     if (st.sel) { pane.innerHTML = placeHTML(st.sel); renderRecs(); }
-    else if (st.person && !st.res) pane.innerHTML = personHTML(st.person);
+    else if (st.person && !st.res) { pane.innerHTML = personHTML(st.person); markSegs(); }
     else pane.innerHTML = listHTML();
+    tlMarkControls();
     renderChip();
   }
   function toPane() {
@@ -797,6 +968,9 @@ function mount(container, raw, basemap) {
       if (pr) { if (pr === st.person && st.sel) clearPerson(); else choosePerson(pr, !!st.sel); }
     } else if (a === 'clear-person') clearPerson();
     else if (a === 'person-view') { st.sel = null; st.res = null; st.hits = null; st.filter = null; st.year = null; q.value = ''; renderMap(); renderPane(); toPane(); }
+    else if (a === 'tl-in') tlZoom(0.5);
+    else if (a === 'tl-out') tlZoom(2);
+    else if (a === 'tl-reset') tlReset();
     else if (a === 'clear-filter') {
       st.filter = null; renderRecs();
       var first = pane.querySelector('.rm-seg'); if (first && viaKey) first.focus({preventScroll: true});
@@ -811,7 +985,11 @@ function mount(container, raw, basemap) {
     }
     return true;
   }
-  container.addEventListener('click', function (e) { if (!svg.contains(e.target)) act(e.target, e.detail === 0); });
+  container.addEventListener('click', function (e) {
+    // the click that ends a drag of the timeline selects nothing
+    if (tlMoved && e.target.closest && e.target.closest('.rm-tlbox')) { tlMoved = false; return; }
+    if (!svg.contains(e.target)) act(e.target, e.detail === 0);
+  });
   pane.addEventListener('keydown', function (e) {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.namespaceURI === NS && e.target.hasAttribute('data-act')) { e.preventDefault(); act(e.target, true); }
   });

@@ -186,4 +186,80 @@ test('scale: 250 places and 800 people stay fast', () => {
   assert.ok(gp.length > 200 && gp[0].gaps >= gp[gp.length - 1].gaps);
   assert.ok(tNorm < 500 && tSearch < 20 && tLay < 500);
 });
+test('timeline window: clamping, zooming about a point, panning', () => {
+  const full = [1800, 1950];
+  assert.deepStrictEqual(core.clampWindow(1700, 2100, 1800, 1950), [1800, 1950], 'never wider than the span');
+  assert.deepStrictEqual(core.clampWindow(1850, 1852, 1800, 1950), [1850, 1860], 'never narrower than ten years');
+  assert.deepStrictEqual(core.clampWindow(1790, 1820, 1800, 1950), [1800, 1830], 'clamped at the start');
+  assert.deepStrictEqual(core.clampWindow(1940, 1970, 1800, 1950), [1920, 1950], 'clamped at the end');
+  assert.deepStrictEqual(core.clampWindow(1800, 1806, 1800, 1806), [1800, 1806], 'a span shorter than ten years is shown whole');
+  assert.deepStrictEqual(core.clampWindow(NaN, NaN, 1800, 1950), [1800, 1950]);
+  const z = core.zoomWindow(full, full, 0.5, 1900);
+  assert.ok(Math.abs((z[1] - z[0]) - 75) < 1e-9);
+  assert.ok(Math.abs((1900 - z[0]) / 75 - (1900 - 1800) / 150) < 1e-9, 'the anchor year stays where it was');
+  let w = full; for (let i = 0; i < 12; i++) w = core.zoomWindow(w, full, 0.5, 1873);
+  assert.ok(Math.abs((w[1] - w[0]) - 10) < 1e-9 && w[0] <= 1873 && w[1] >= 1873, 'zooming in stops at ten years');
+  for (let i = 0; i < 12; i++) w = core.zoomWindow(w, full, 2, 1873);
+  assert.deepStrictEqual(w, full, 'zooming out stops at the full span');
+  assert.deepStrictEqual(core.panWindow([1850, 1870], full, 15), [1865, 1885]);
+  assert.deepStrictEqual(core.panWindow([1850, 1870], full, 500), [1930, 1950]);
+  assert.deepStrictEqual(core.panWindow([1850, 1870], full, -500), [1800, 1820]);
+});
+test('axis spacing adapts to the zoom, with room for every label', () => {
+  assert.strictEqual(core.tickStep(150, 800), 10);
+  assert.strictEqual(core.tickStep(150, 330), 20);
+  assert.strictEqual(core.tickStep(400, 330), 50);
+  assert.strictEqual(core.tickStep(40, 330), 5);
+  assert.strictEqual(core.tickStep(10, 330), 2);
+  assert.strictEqual(core.tickStep(10, 800), 1);
+  for (const years of [10, 17, 33, 75, 150, 420]) for (const px of [330, 820]) {
+    const s = core.tickStep(years, px);
+    assert.ok([1, 2, 5, 10, 20, 50, 100, 200].includes(s) && px / (years / s) >= 40);
+  }
+});
+test('the wheel zooms only with Ctrl or Command held', () => {
+  assert.strictEqual(core.wheelZoom({ deltaY: 100 }, 0.01, 50), 0, 'an ordinary scroll is left to the page');
+  assert.strictEqual(core.wheelZoom({ deltaY: 100, shiftKey: true }, 0.01, 50), 0);
+  assert.ok(core.wheelZoom({ deltaY: 100, ctrlKey: true }, 0.01, 50) > 1);
+  assert.ok(core.wheelZoom({ deltaY: -3, metaKey: true }, 0.01, 50) < 1);
+  assert.ok(core.wheelZoom({ deltaY: -100, ctrlKey: true }, -0.012, 30) > 1, 'the map zooms in when the wheel is turned away');
+  assert.ok(core.wheelZoom({ deltaY: 9999, ctrlKey: true }, 0.01, 50) <= Math.exp(0.5) + 1e-9, 'one turn cannot jump too far');
+});
+test('a zoomed timeline: visible-window mapping, clipped bars, re-bucketed ticks', () => {
+  const m = core.normalize({ schema_version: '1.0', places: [{ id: 'a', name: 'A', lat: 50, lon: 20, records: [
+    { type: 'births', from: 1800, to: 1899, access: 'index' }, { type: 'marriages', from: 1860, to: 1865, access: 'scans' },
+    { type: 'deaths', from: 1800, to: 1810, access: 'scans' }, { type: 'deaths', from: 1890, to: 1899, access: 'offline' }] }] });
+  const p = m.places[0];
+  const ticks = []; for (let i = 0; i < 85; i++) ticks.push({ t: 1860 + (i % 12) + 0.5, gap: i % 3 === 0, label: 'P' + i });
+  const marks = [{ t: 1862.5, text: 'b. 1862', here: true }, { t: 1820.5, text: 'm. 1820', here: true }];
+  for (const W of [1040, 352]) {
+    const full = core.timelineLayout(p, m, { W, ticks, events: marks });
+    assert.ok(!full.zoomed && full.v0 === full.y0 && full.v1 === full.y1 && full.y0 === 1800 && full.y1 === 1900);
+    const T = core.timelineLayout(p, m, { W, ticks, events: marks, v0: 1855, v1: 1875, year: 1861 });
+    assert.ok(T.zoomed && T.v0 === 1855 && T.v1 === 1875 && T.y0 === 1800 && T.y1 === 1900, 'the full span is still reported');
+    assert.ok(Math.abs(T.x(1855) - T.x0) < 1e-9 && Math.abs(T.x(1875) - T.x1) < 1e-9 && Math.abs(T.x(1865) - (T.x0 + T.x1) / 2) < 1e-9);
+    const segs = T.rows.flatMap(r => r.segs);
+    assert.deepStrictEqual(segs.map(s => s.rec.type), ['births', 'marriages'], 'bars outside the window are left out');
+    const b = segs[0], mg = segs[1];
+    assert.ok(b.cl && b.cr && Math.abs(b.x - T.x0) < 1e-9 && Math.abs(b.x + b.w - T.x1) < 1e-9, 'a bar that runs off both edges is cut at both and marked');
+    assert.ok(!mg.cl && !mg.cr && Math.abs(mg.x - T.x(1860)) < 1e-9 && Math.abs(mg.x + mg.w - T.x(1866)) < 1e-9);
+    assert.strictEqual(T.rows.length, full.rows.length, 'rows keep their places while zooming');
+    assert.deepStrictEqual(T.marks.map(k => k.text), ['b. 1862'], 'only the events inside the window are drawn');
+    assert.ok(Math.abs(T.yearX - T.x(1861.5)) < 1e-9);
+    assert.strictEqual(core.timelineLayout(p, m, { W, ticks, v0: 1880, v1: 1895, year: 1861 }).yearX, null);
+    T.ticks.forEach((k, i) => { assert.ok(k.year >= 1855 && k.year <= 1875 && k.year % T.step === 0); if (i) assert.ok(k.x - T.ticks[i - 1].x >= 39.9); });
+    assert.ok(T.step < full.step, 'finer axis when zoomed in');
+    // the same 85 events: a few big bunches when zoomed out, more and smaller ones when zoomed in, none lost
+    const n = t => t.people.ticks.reduce((a, k) => a + k.n, 0), big = t => Math.max(...t.people.ticks.map(k => k.n));
+    assert.strictEqual(n(full), 85); assert.strictEqual(n(T), 85);
+    assert.ok(T.people.ticks.length > full.people.ticks.length && big(T) < big(full));
+    assert.strictEqual(T.people.ticks.reduce((a, k) => a + k.gaps, 0), 29);
+    T.people.ticks.forEach(k => assert.ok(k.x >= T.x0 && k.x <= T.x1 + 6));
+    const half = core.timelineLayout(p, m, { W, ticks, v0: 1866, v1: 1876 });
+    assert.ok(n(half) < 85 && n(half) > 0, 'events outside the window are not counted');
+    // a window that is out of range is brought back inside the span
+    const far = core.timelineLayout(p, m, { W, v0: 1990, v1: 2050 });
+    assert.ok(far.v1 === 1900 && far.v0 === 1840);
+  }
+});
 console.log(n + ' checks passed (' + path.basename(file) + ': ' + M.places.length + ' places, ' + M.people.length + ' people)');

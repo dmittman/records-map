@@ -77,6 +77,8 @@ Ask the user before publishing anything. Then:
 
 - `src/records-map.js` has two parts: pure functions (exported as `RecordsMap.core`, covered by `tests/sanity.cjs`) and the page. Keep new logic in the first part and add a check for it.
 - The tool is under the Apache License 2.0 (`LICENSE`, `NOTICE`). Do not add code or data under terms that conflict with it, and do not fill in the README's "Prior art and acknowledgments" section unless asked.
+- The wheel never takes over page scrolling: over the map or a timeline it zooms only with Ctrl or Command held (`core.wheelZoom`). Keep it that way.
+- The timeline's zoom is a window in years (`st.tl`), clamped by `core.clampWindow`; `core.timelineLayout` lays everything out for that window. Change the window, then call `tlRedraw()`, which redraws only the timelines.
 - No dependencies, no network requests other than the data file, no build tooling beyond the Python scripts.
 - A new optional data field raises the schema's second number. Update, together: `schema/records-map.schema.json`, `docs/data-dictionary.md`, `scripts/validate.py` (including its `KNOWN` lists), the sample, and `CHANGELOG.md`.
 - After any change: `node --check src/records-map.js && node tests/sanity.cjs && python3 scripts/validate.py sample/records-map.sample.json && python3 scripts/build.py sample/records-map.sample.json`.
