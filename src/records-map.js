@@ -1,0 +1,755 @@
+/*! Records Map 1.0.0 - a map and timeline of records availability. No dependencies. */
+(function (root) {
+'use strict';
+
+var VERSION = '1.0.0';
+// scripts/build.py replaces the next value with the contents of src/basemap.json.
+var BASEMAP = /*RM_BASEMAP*/null;
+
+/* ------------------------------------------------------------------ *
+ * Part 1. Pure functions (no DOM). Exported for tests as RecordsMap.core.
+ * ------------------------------------------------------------------ */
+
+var ACCESS_ORDER = ['indexed_scans', 'scans', 'index', 'offline', 'unknown', 'none', 'lost'];
+var DEFAULT_ACCESS = {
+  indexed_scans: {label: 'Indexed, with page images', description: 'A name index and images of the pages are both online', color: '#2f6b4f'},
+  scans: {label: 'Page images only', description: 'Images are online, but there is no name index: you browse the register', color: '#c28a1e'},
+  index: {label: 'Index only', description: 'A name index is online; the page itself is not', color: '#3d6f8e'},
+  offline: {label: 'In an archive, not online', description: 'The record exists but must be requested or visited', color: '#9a8468'},
+  unknown: {label: 'Not yet determined', description: 'What survives has not been established', color: '#b9ad95'},
+  none: {label: 'Searched, nothing found', description: 'A search found no record series', color: '#d9cdb0'},
+  lost: {label: 'Lost or destroyed', description: 'Known not to survive', color: '#8c2f1f'}
+};
+var DEFAULT_TYPES = [
+  ['births', 'Births'], ['marriages', 'Marriages'], ['deaths', 'Deaths'], ['census', 'Censuses'],
+  ['residents', 'Residents\u2019 lists'], ['directories', 'Directories'], ['land', 'Land records'],
+  ['cemetery', 'Cemeteries'], ['court', 'Courts'], ['military', 'Military records'],
+  ['immigration', 'Immigration records'], ['holocaust', 'Holocaust records'],
+  ['memorial_book', 'Memorial books'], ['other', 'Other']
+];
+var DEFAULT_EVENTS = {
+  birth: ['Birth', 'b.'], baptism: ['Baptism', 'bap.'], marriage: ['Marriage', 'm.'], divorce: ['Divorce', 'div.'],
+  death: ['Death', 'd.'], burial: ['Burial', 'bur.'], residence: ['Residence', 'res.'], census: ['Census', 'cen.'],
+  emigration: ['Emigration', 'em.'], immigration: ['Immigration', 'imm.'], other: ['Event', 'ev.']
+};
+var STR = {
+  search_label: 'Search',
+  search_placeholder: 'Search a place or a year',
+  search_placeholder_people: 'Search a place, a person, or a year',
+  all_places: 'All places',
+  borders: 'Today\u2019s borders',
+  zoom_in: 'Zoom in', zoom_out: 'Zoom out', zoom_fit: 'Show all places',
+  map_label: 'Map of the places with records. Drag to move; pinch, scroll, or use the buttons to zoom.',
+  legend_note: 'The same colors are used everywhere on this page: the dots on the map, the bars on each place\u2019s timeline, the place details, and the list of records.',
+  places_heading: 'The places',
+  people_heading: 'The people',
+  people_here: 'People here',
+  records_heading: 'The records, with where and how to read them',
+  records_none: 'No records are listed for this place yet.',
+  also: 'also', today: 'today', families: 'Families here',
+  filter_status: 'Showing {n} of {total} records, chosen on the timeline.',
+  clear_filter: 'Clear filter',
+  clear_person: 'Clear person',
+  person_details: 'Person\u2019s details',
+  person_chip: 'Showing {name}: places tied to this person are ringed; lines on the timelines mark dated events.',
+  person_key: 'Lines mark events in the life of {name}; dashed lines are events at other places.',
+  events_heading: 'Events',
+  person_places_heading: 'Records in this person\u2019s places',
+  no_dated: 'No dated records are listed here.',
+  covers: 'Records that cover {year}',
+  matching: 'Matching \u201c{q}\u201d',
+  nothing: 'Nothing matches. Try another spelling, or a four-digit year.',
+  n_records: '{n} record series', one_record: '1 record series',
+  years_unknown: 'years not established', about: 'about', published: 'published',
+  open: 'Open', index: 'Index', checked: 'Checked',
+  timeline_label: 'Timeline of records for {name}',
+  timeline_hint: 'Select a bar, or a row\u2019s name, to show only those records below.',
+  load_error: 'The records map could not load its data.',
+  load_error_file: 'A page opened straight from a folder cannot fetch a data file: use the single-file build, or serve the folder with a web server.',
+  credit: 'Map outlines: Natural Earth (public domain), with today\u2019s borders for orientation.',
+  months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+};
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+  });
+}
+function fmt(s, o) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return o[k] == null ? '' : o[k]; }); }
+function norm(s) {
+  return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0142\u0141]/g, 'l').replace(/\u00df/g, 'ss').replace(/[\u00f8\u00d8]/g, 'o').replace(/[\u0111\u0110]/g, 'd')
+    .toLowerCase();
+}
+// Only http(s), mailto and relative addresses become links.
+function safeUrl(u) {
+  u = String(u == null ? '' : u).trim();
+  if (!u) return '';
+  if (/^(https?:|mailto:)/i.test(u)) return u;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u) || u.slice(0, 2) === '//') return '';
+  return u;
+}
+function isColor(c) { return typeof c === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c.trim()); }
+function toYear(v) {
+  if (typeof v === 'number' && isFinite(v)) return Math.round(v);
+  if (typeof v === 'string' && /^\s*\d{3,4}\s*$/.test(v)) return +v;
+  return null;
+}
+// "1874", "1874-05", "1874-05-12" -> {year, month, day, t} where t is a decimal year.
+function parseDate(v) {
+  if (typeof v === 'number' && isFinite(v)) return {year: Math.round(v), month: null, day: null, t: Math.round(v) + 0.5};
+  var m = /^\s*(\d{3,4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?\s*$/.exec(String(v == null ? '' : v));
+  if (!m) return null;
+  var y = +m[1], mo = m[2] ? +m[2] : null, d = m[3] ? +m[3] : null;
+  if (mo != null && (mo < 1 || mo > 12)) return null;
+  if (d != null && (d < 1 || d > 31)) return null;
+  var t = mo == null ? y + 0.5 : y + (mo - 1) / 12 + (d == null ? 1 / 24 : (d - 1) / 372);
+  return {year: y, month: mo, day: d, t: t};
+}
+function formatDate(d, months, approx, about) {
+  if (!d) return '';
+  var s = (d.day ? d.day + ' ' : '') + (d.month ? (months || STR.months)[d.month - 1] + ' ' : '') + d.year;
+  return approx ? (about || 'about') + ' ' + s : s;
+}
+function linkList(v, single) {
+  var out = [];
+  var add = function (x) {
+    if (!x) return;
+    if (typeof x === 'string') { if (safeUrl(x)) out.push({url: safeUrl(x), label: ''}); }
+    else if (typeof x === 'object' && safeUrl(x.url)) out.push({url: safeUrl(x.url), label: x.label ? String(x.label) : ''});
+  };
+  if (Array.isArray(v)) v.forEach(add); else add(v);
+  if (single) add(single);
+  return out;
+}
+function arr(v) { return Array.isArray(v) ? v.filter(function (x) { return x != null && x !== ''; }) : (v == null || v === '' ? [] : [v]); }
+function titleCase(k) { k = String(k).replace(/[_-]+/g, ' '); return k.charAt(0).toUpperCase() + k.slice(1); }
+
+function jurisdictionText(j) {
+  if (typeof j === 'string') return j;
+  if (!j || !j.name) return '';
+  var f = toYear(j.from), t = toYear(j.to);
+  var span = f != null && t != null ? f + '\u2013' + t : f != null ? 'from ' + f : t != null ? 'to ' + t : '';
+  return j.name + (span ? ' (' + span + ')' : '');
+}
+
+// Turn a data file into the model the page works from. Forgiving: skips what it cannot use.
+function normalize(raw) {
+  raw = raw && typeof raw === 'object' ? raw : {};
+  var site = raw.site && typeof raw.site === 'object' ? raw.site : {};
+  var str = {}, k;
+  for (k in STR) str[k] = STR[k];
+  if (site.strings && typeof site.strings === 'object') for (k in site.strings) if (k in STR && typeof site.strings[k] === typeof STR[k]) str[k] = site.strings[k];
+
+  var access = {};
+  ACCESS_ORDER.forEach(function (a) {
+    var o = (site.access_categories && site.access_categories[a]) || {}, d = DEFAULT_ACCESS[a];
+    access[a] = {label: o.label ? String(o.label) : d.label, description: o.description ? String(o.description) : d.description, color: isColor(o.color) ? o.color.trim() : d.color};
+  });
+  var types = new Map(DEFAULT_TYPES);
+  if (site.record_types && typeof site.record_types === 'object') for (k in site.record_types) {
+    var tv = site.record_types[k];
+    types.set(k, typeof tv === 'string' ? tv : (tv && tv.label) || titleCase(k));
+  }
+  var events = {};
+  for (k in DEFAULT_EVENTS) events[k] = {label: DEFAULT_EVENTS[k][0], abbr: DEFAULT_EVENTS[k][1]};
+  if (site.event_types && typeof site.event_types === 'object') for (k in site.event_types) {
+    var ev = site.event_types[k];
+    events[k] = typeof ev === 'string' ? {label: ev, abbr: ev} : {label: (ev && ev.label) || titleCase(k), abbr: (ev && ev.abbr) || (ev && ev.label) || titleCase(k)};
+  }
+
+  var placeById = {};
+  var places = arr(raw.places).filter(function (p) {
+    return p && typeof p === 'object' && p.id != null && typeof p.lat === 'number' && typeof p.lon === 'number' && Math.abs(p.lat) < 86 && Math.abs(p.lon) <= 180;
+  }).map(function (p) {
+    var recs = arr(p.records).filter(function (r) { return r && typeof r === 'object'; }).map(function (r, i) {
+      var type = r.type ? String(r.type) : 'other';
+      if (!types.has(type)) types.set(type, titleCase(type));
+      var from = toYear(r.from), to = toYear(r.to);
+      if (from == null && to != null) { from = null; }
+      if (from != null && to != null && to < from) to = from;
+      return {
+        i: i, id: r.id != null ? String(r.id) : '', type: type, title: r.title ? String(r.title) : '', community: r.community ? String(r.community) : '',
+        from: from, to: to, end: from == null ? null : (to == null ? from : to), upTo: from == null ? to : null,
+        published: toYear(r.published), approximate: !!r.approximate,
+        access: DEFAULT_ACCESS[r.access] ? r.access : 'unknown',
+        repository: r.repository ? String(r.repository) : '', reference: r.reference ? String(r.reference) : '', site: r.site ? String(r.site) : '',
+        urls: linkList(r.urls, r.url), index_urls: linkList(r.index_urls, r.index_url),
+        notes: r.notes ? String(r.notes) : '', verified: r.verified ? String(r.verified) : ''
+      };
+    });
+    var o = {
+      id: String(p.id), name: String(p.name || p.id), alt_names: arr(p.alt_names).map(String), modern_name: p.modern_name ? String(p.modern_name) : '',
+      lat: p.lat, lon: p.lon, jurisdictions: arr(p.jurisdictions).map(jurisdictionText).filter(Boolean),
+      families: arr(p.families).map(String), notes: p.notes ? String(p.notes) : '', links: linkList(p.links), records: recs, people: []
+    };
+    placeById[o.id] = o;
+    return o;
+  });
+
+  var personById = {};
+  var people = arr(raw.people).filter(function (p) { return p && typeof p === 'object' && p.id != null && (p.name || p.id); }).map(function (p) {
+    var evs = arr(p.events).filter(function (e) { return e && typeof e === 'object'; }).map(function (e) {
+      var type = e.type ? String(e.type) : 'other';
+      var def = events[type] || (events[type] = {label: titleCase(type), abbr: titleCase(type)});
+      var d = parseDate(e.date != null ? e.date : e.year);
+      var place = e.place != null && placeById[String(e.place)] ? String(e.place) : null;
+      return {
+        type: type, label: def.label, abbr: def.abbr, date: d, t: d ? d.t : null, year: d ? d.year : null, approximate: !!e.approximate,
+        dateText: formatDate(d, str.months, !!e.approximate, str.about), short: def.abbr + (d ? ' ' + (e.approximate ? 'c. ' : '') + d.year : ''),
+        place: place, placeName: place ? placeById[place].name : (e.place_name ? String(e.place_name) : ''),
+        notes: e.notes ? String(e.notes) : '', url: safeUrl(e.url)
+      };
+    }).sort(function (a, b) { return (a.t == null ? 1e9 : a.t) - (b.t == null ? 1e9 : b.t); });
+    var by = toYear(p.birth_year), dy = toYear(p.death_year);
+    evs.forEach(function (e) { if (by == null && e.type === 'birth' && e.year != null) by = e.year; if (dy == null && e.type === 'death' && e.year != null) dy = e.year; });
+    var o = {
+      id: String(p.id), name: String(p.name || p.id), alt_names: arr(p.alt_names).map(String), birth_year: by, death_year: dy,
+      life: by != null || dy != null ? (by != null ? by : '?') + '\u2013' + (dy != null ? dy : '?') : '',
+      notes: p.notes ? String(p.notes) : '', url: safeUrl(p.url), events: evs, places: []
+    };
+    evs.forEach(function (e) { if (e.place && o.places.indexOf(e.place) < 0) o.places.push(e.place); });
+    o.places.forEach(function (id) { placeById[id].people.push(o); });
+    personById[o.id] = o;
+    return o;
+  });
+  people.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  places.forEach(function (p) { p.people.sort(function (a, b) { return (a.birth_year == null ? 1e9 : a.birth_year) - (b.birth_year == null ? 1e9 : b.birth_year) || a.name.localeCompare(b.name); }); });
+
+  var map = site.map && typeof site.map === 'object' ? site.map : {};
+  var b = map.bounds, bounds = null;
+  if (b && [b.west, b.south, b.east, b.north].every(function (n) { return typeof n === 'number' && isFinite(n); }) && b.west < b.east && b.south < b.north) bounds = {west: b.west, south: b.south, east: b.east, north: b.north};
+  var lab = map.labels && typeof map.labels === 'object' ? map.labels : {};
+  var pt = function (x) { return x && x.name && typeof x.lat === 'number' && typeof x.lon === 'number'; };
+  return {
+    schema_version: raw.schema_version == null ? '' : String(raw.schema_version),
+    title: site.title ? String(site.title) : '', subtitle: site.subtitle ? String(site.subtitle) : '', intro: site.intro ? String(site.intro) : '',
+    footnote: site.footnote ? String(site.footnote) : '', bounds: bounds, borders: !!map.show_modern_borders,
+    labels: {regions: arr(lab.regions).filter(pt), seas: arr(lab.seas).filter(pt), towns: arr(lab.towns).filter(pt)},
+    access: access, types: types, events: events, str: str, places: places, placeById: placeById, people: people, personById: personById
+  };
+}
+
+function rank(a) { var i = ACCESS_ORDER.indexOf(a); return i < 0 ? 99 : i; }
+function covers(r, y) { return r.from != null && r.from <= y && r.end >= y; }
+// The most accessible category among a place's dated records (all of them, or those covering year y).
+function bestAccess(place, y) {
+  var b = null;
+  place.records.forEach(function (r) {
+    if (r.from == null) return;
+    if (y != null && !covers(r, y)) return;
+    if (b == null || rank(r.access) < rank(b)) b = r.access;
+  });
+  return b;
+}
+function yearsText(r, str) {
+  str = str || STR;
+  if (r.from == null) {
+    if (r.published != null) return str.published + ' ' + r.published;
+    if (r.upTo != null) return 'to ' + r.upTo;
+    return str.years_unknown;
+  }
+  return (r.approximate ? str.about + ' ' : '') + r.from + (r.end !== r.from ? '\u2013' + r.end : '');
+}
+function recordTitle(r, model) {
+  return r.title || (model.types.get(r.type) || titleCase(r.type)) + (r.community ? ' (' + r.community + ')' : '');
+}
+// Search places and people by text, or places by a four-digit year.
+function search(model, q) {
+  var v = String(q == null ? '' : q).trim();
+  if (/^\d{4}$/.test(v)) {
+    var y = +v;
+    var ps = model.places.filter(function (p) { return bestAccess(p, y); }).sort(function (a, b) { return rank(bestAccess(a, y)) - rank(bestAccess(b, y)) || a.name.localeCompare(b.name); });
+    return {kind: 'year', year: y, query: v, places: ps, people: []};
+  }
+  if (v.length < 2) return {kind: 'empty', year: null, query: v, places: [], people: []};
+  var n = norm(v), has = function (s) { return s && norm(s).indexOf(n) >= 0; };
+  return {
+    kind: 'text', year: null, query: v,
+    places: model.places.filter(function (p) { return [p.name, p.modern_name].concat(p.alt_names, p.jurisdictions, p.families).some(has); }),
+    people: model.people.filter(function (p) { return [p.name].concat(p.alt_names).some(has); })
+  };
+}
+// The records to list for a place: all of them in type order, or only those in the filter (a Set of record numbers).
+function filterRecords(place, model, filter) {
+  var order = Array.from(model.types.keys());
+  var rs = place.records.slice().sort(function (a, b) { return order.indexOf(a.type) - order.indexOf(b.type) || a.i - b.i; });
+  return filter ? rs.filter(function (r) { return filter.has(r.i); }) : rs;
+}
+function yearToX(y, y0, y1, x0, x1) { return x0 + (y - y0) / (y1 - y0) * (x1 - x0); }
+function yearSpan(places, events) {
+  var lo = Infinity, hi = -Infinity;
+  places.forEach(function (p) { p.records.forEach(function (r) { if (r.from != null) { lo = Math.min(lo, r.from); hi = Math.max(hi, r.end); } }); });
+  (events || []).forEach(function (e) { if (e.t != null) { lo = Math.min(lo, Math.floor(e.t)); hi = Math.max(hi, Math.floor(e.t)); } });
+  if (lo === Infinity) return null;
+  var y0 = Math.floor(lo / 10) * 10, y1 = Math.ceil((hi + 1) / 10) * 10;
+  if (y1 - y0 < 40) y1 = y0 + 40;
+  return [y0, y1];
+}
+// Geometry of one place's timeline, in pixels, for a drawing W wide.
+// o: {W, y0, y1, events:[{t, text, here, title}], year}
+function timelineLayout(place, model, o) {
+  o = o || {};
+  var rs = place.records.filter(function (r) { return r.from != null; });
+  if (!rs.length) return null;
+  var W = Math.max(240, o.W || 1000), narrow = W < 600;
+  var evs = (o.events || []).filter(function (e) { return e.t != null; });
+  var span = o.y0 != null && o.y1 != null ? [o.y0, o.y1] : yearSpan([place], evs.filter(function (e) { return e.here; }));
+  var y0 = span[0], y1 = span[1];
+  var LW = narrow ? 0 : Math.min(170, Math.round(W * 0.2)), x0 = LW + (narrow ? 8 : 0), x1 = W - 14;
+  var x = function (y) { return yearToX(y, y0, y1, x0, x1); };
+  var RH = narrow ? 28 : 22, BH = RH - 7;
+
+  var rows = [];
+  model.types.forEach(function (label, t) {
+    var lanes = [];
+    rs.filter(function (r) { return r.type === t; }).sort(function (a, b) { return a.from - b.from || rank(a.access) - rank(b.access); }).forEach(function (r) {
+      var l = null;
+      for (var j = 0; j < lanes.length; j++) if (lanes[j][lanes[j].length - 1].end < r.from) { l = lanes[j]; break; }
+      if (!l) { l = []; lanes.push(l); }
+      l.push(r);
+    });
+    lanes.forEach(function (l, j) { rows.push({type: t, label: label, first: j === 0, recs: l}); });
+  });
+
+  // person's events: labels in as many rows as needed so they do not overlap
+  var marks = evs.filter(function (e) { return e.t >= y0 && e.t <= y1; }).map(function (e) {
+    var w = e.text.length * 6.6 + 10, cx = x(e.t);
+    return {t: e.t, text: e.text, here: !!e.here, title: e.title || e.text, x: cx, w: w, lx: Math.max(w / 2 + 1, Math.min(W - w / 2 - 1, cx)), row: 0};
+  }).sort(function (a, b) { return a.x - b.x; });
+  var ends = [];
+  marks.forEach(function (m) {
+    var r = 0;
+    while (ends[r] != null && ends[r] > m.lx - m.w / 2) r++;
+    ends[r] = m.lx + m.w / 2 + 2; m.row = r;
+  });
+  var top = marks.length ? ends.length * 16 + 4 : (o.year != null ? 4 : 2);
+
+  var y = top;
+  rows.forEach(function (row) {
+    if (narrow && row.first) { row.labelY = y + 12; y += 17; } else if (row.first) row.labelY = y + BH - 3;
+    row.y = y; row.h = BH;
+    row.segs = row.recs.map(function (r) { var a = x(r.from), b = Math.max(x(r.end + 1), a + (narrow ? 9 : 6)); return {i: r.i, rec: r, x: a, w: b - a}; });
+    y += RH;
+  });
+  var bottom = y + 2, H = bottom + 22;
+  var yrs = y1 - y0, steps = [5, 10, 20, 25, 50, 100, 200], step = 200;
+  for (var s = 0; s < steps.length; s++) if ((x1 - x0) / (yrs / steps[s]) >= 40) { step = steps[s]; break; }
+  var ticks = [];
+  for (var ty = Math.ceil(y0 / step) * step; ty <= y1; ty += step) ticks.push({year: ty, x: x(ty)});
+  return {W: W, H: H, y0: y0, y1: y1, x0: x0, x1: x1, LW: LW, narrow: narrow, top: top, bottom: bottom, rows: rows, ticks: ticks, marks: marks,
+    yearX: o.year != null && o.year >= y0 && o.year <= y1 ? x(o.year + 0.5) : null, x: x};
+}
+// Mercator, in map units.
+var K = 60;
+function mx(lon) { return lon * K; }
+function my(lat) { return -Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI * K; }
+// The view {x, y, k} that shows the box [x0, y0, x1, y1] (map units) in a w by h drawing.
+function fitBox(x0, y0, x1, y1, w, h, maxK) {
+  var k = Math.min(w / Math.max(x1 - x0, 1e-6), h / Math.max(y1 - y0, 1e-6), maxK || 60);
+  return {k: k, x: w / 2 - k * (x0 + x1) / 2, y: h / 2 - k * (y0 + y1) / 2};
+}
+
+var core = {
+  VERSION: VERSION, ACCESS_ORDER: ACCESS_ORDER, DEFAULT_ACCESS: DEFAULT_ACCESS, DEFAULT_TYPES: DEFAULT_TYPES, DEFAULT_EVENTS: DEFAULT_EVENTS, STR: STR,
+  esc: esc, norm: norm, safeUrl: safeUrl, isColor: isColor, parseDate: parseDate, formatDate: formatDate, normalize: normalize, bestAccess: bestAccess,
+  covers: covers, yearsText: yearsText, recordTitle: recordTitle, search: search, filterRecords: filterRecords, yearToX: yearToX, yearSpan: yearSpan,
+  timelineLayout: timelineLayout, mx: mx, my: my, fitBox: fitBox, jurisdictionText: jurisdictionText
+};
+
+/* ------------------------------------------------------------------ *
+ * Part 2. The page.
+ * ------------------------------------------------------------------ */
+
+var NS = 'http://www.w3.org/2000/svg';
+var mounts = 0;
+
+function mount(container, raw, basemap) {
+  var M = normalize(raw), S = M.str, doc = container.ownerDocument, win = doc.defaultView || root;
+  var uid = 'rm' + (++mounts);
+  var el = function (t, a, p) { var e = doc.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+  var reduce = function () { return !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches); };
+  var hasPeople = M.people.length > 0;
+  var L = Math.max(1, Math.min(4, parseInt(container.getAttribute('data-heading-level'), 10) || 2));
+  var H1 = 'h' + L, H2 = 'h' + (L + 1), H3 = 'h' + (L + 2);
+  var col = function (a) { return 'var(--rm-a-' + (DEFAULT_ACCESS[a] ? a : 'unknown') + ')'; };
+  var sw = function (a) { return '<i class="rm-sw rm-sw-' + a + '" style="background:' + col(a) + '"></i>'; };
+  var P = M.places.map(function (p) { p.X = mx(p.lon); p.Y = my(p.lat); p.n = p.records.length; return p; });
+
+  container.classList.add('rm');
+  ACCESS_ORDER.forEach(function (a) { container.style.setProperty('--rm-a-' + a, M.access[a].color); });
+  container.innerHTML =
+    (M.title || M.subtitle ? '<header class="rm-head">' + (M.title ? '<' + H1 + ' class="rm-title">' + esc(M.title) + '</' + H1 + '>' : '') + (M.subtitle ? '<p>' + esc(M.subtitle) + '</p>' : '') + '</header>' : '') +
+    (M.intro ? '<p class="rm-intro">' + esc(M.intro) + '</p>' : '') +
+    '<div class="rm-bar"><label class="rm-vh" for="' + uid + 'q">' + esc(S.search_label) + '</label>' +
+    '<input id="' + uid + 'q" class="rm-q" type="search" autocomplete="off" spellcheck="false" placeholder="' + esc(hasPeople ? S.search_placeholder_people : S.search_placeholder) + '">' +
+    '<button type="button" class="rm-all">' + esc(S.all_places) + '</button>' +
+    (basemap ? '<button type="button" class="rm-bord" aria-pressed="false">' + esc(S.borders) + '</button>' : '') + '</div>' +
+    '<div class="rm-chip" hidden></div>' +
+    '<div class="rm-mapbox"><svg class="rm-map" tabindex="0" role="group" aria-label="' + esc(S.map_label) + '"><g class="rm-base"></g><g class="rm-over"></g></svg>' +
+    '<div class="rm-zoom"><button type="button" class="rm-zi" aria-label="' + esc(S.zoom_in) + '">+</button><button type="button" class="rm-zo" aria-label="' + esc(S.zoom_out) + '">\u2212</button><button type="button" class="rm-zf" aria-label="' + esc(S.zoom_fit) + '">\u25ce</button></div></div>' +
+    '<div class="rm-legend">' + ACCESS_ORDER.map(function (a) { return '<span title="' + esc(M.access[a].description) + '">' + sw(a) + esc(M.access[a].label) + '</span>'; }).join('') + '</div>' +
+    '<p class="rm-legend-note">' + esc(S.legend_note) + '</p>' +
+    '<div class="rm-pane"></div>' +
+    '<p class="rm-foot">' + (M.footnote ? esc(M.footnote) + ' ' : '') + (basemap ? esc(S.credit) : '') + '</p>';
+
+  var $ = function (s) { return container.querySelector(s); };
+  var svg = $('.rm-map'), base = $('.rm-base'), over = $('.rm-over'), pane = $('.rm-pane'), q = $('.rm-q'), chip = $('.rm-chip'), bord = $('.rm-bord');
+  var st = {sel: null, person: null, year: null, hits: null, res: null, filter: null, view: {x: 0, y: 0, k: 1}, borders: M.borders};
+
+  /* ---- map ---- */
+  var path = function (r, close) { return 'M' + r.map(function (p) { return mx(p[0]).toFixed(1) + ' ' + my(p[1]).toFixed(1); }).join('L') + (close ? 'Z' : ''); };
+  var bordersEl = null;
+  if (basemap) {
+    var all = (basemap.countries || []).map(function (c) { return c.r.map(function (r) { return path(r, 1); }).join(''); }).join('');
+    el('path', {d: all, 'class': 'rm-coast'}, base); el('path', {d: all, 'class': 'rm-land'}, base);
+    bordersEl = el('path', {d: all, 'class': 'rm-border'}, base);
+    (basemap.rivers || []).filter(function (r) { return r.l.length > 3; }).forEach(function (r) { el('path', {d: path(r.l, 0), 'class': 'rm-river'}, base); });
+    (basemap.lakes || []).forEach(function (r) { el('path', {d: path(r, 1), 'class': 'rm-lake'}, base); });
+  }
+  function setBorders(on) { st.borders = on; if (bordersEl) bordersEl.style.display = on ? '' : 'none'; if (bord) { bord.setAttribute('aria-pressed', on ? 'true' : 'false'); bord.classList.toggle('rm-on', on); } }
+  function size() { var r = svg.getBoundingClientRect(); return [r.width || 600, r.height || 400]; }
+  function fit(list, pad) {
+    if (!list.length) return;
+    var s = size(), xs = list.map(function (p) { return p.X; }), ys = list.map(function (p) { return p.Y; });
+    st.view = fitBox(Math.min.apply(null, xs) - pad, Math.min.apply(null, ys) - pad, Math.max.apply(null, xs) + pad, Math.max.apply(null, ys) + pad, s[0], s[1], 7);
+    renderMap();
+  }
+  function home() {
+    if (M.bounds) { var s = size(); st.view = fitBox(mx(M.bounds.west), my(M.bounds.north), mx(M.bounds.east), my(M.bounds.south), s[0], s[1], 60); renderMap(); }
+    else fit(P, 60);
+  }
+  function hit(box, boxes) { return boxes.some(function (b) { return !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]); }); }
+  function renderMap() {
+    var v = st.view, s = size(), w = s[0], h = s[1];
+    var sx = function (X) { return X * v.k + v.x; }, sy = function (Y) { return Y * v.k + v.y; };
+    var focusId = over.contains(doc.activeElement) ? doc.activeElement.getAttribute('data-id') : null;
+    base.setAttribute('transform', 'translate(' + v.x + ',' + v.y + ') scale(' + v.k + ')');
+    over.textContent = '';
+    M.labels.regions.forEach(function (r) {
+      var fs = Math.max(9, Math.min(46, (r.span || 1.5) * K * v.k / (r.name.length * 0.95)));
+      el('text', {x: sx(mx(r.lon)), y: sy(my(r.lat)), 'class': 'rm-region', 'font-size': fs}, over).textContent = r.name;
+    });
+    M.labels.seas.forEach(function (r) { el('text', {x: sx(mx(r.lon)), y: sy(my(r.lat)), 'class': 'rm-sealab', 'font-size': Math.max(11, 9 * v.k)}, over).textContent = r.name; });
+    var boxes = [], have = {};
+    P.forEach(function (p) { have[norm(p.name)] = 1; p.alt_names.forEach(function (n) { have[norm(n)] = 1; }); });
+    var tied = st.person ? st.person.places : null;
+    var order = P.slice().sort(function (a, b) { return (b === st.sel) - (a === st.sel) || (tied ? (tied.indexOf(b.id) >= 0) - (tied.indexOf(a.id) >= 0) : 0) || b.n - a.n; });
+    var groups = [];
+    order.forEach(function (p) {
+      var x = sx(p.X), y = sy(p.Y);
+      if (x < -40 || y < -40 || x > w + 40 || y > h + 40) return;
+      var a = bestAccess(p, st.year), isTied = !!tied && tied.indexOf(p.id) >= 0;
+      var dim = st.hits ? st.hits.indexOf(p) < 0 : tied ? !isTied && p !== st.sel : (st.year != null && !a);
+      var g = el('g', {'class': 'rm-pl' + (p === st.sel ? ' rm-sel' : '') + (isTied ? ' rm-tied' : '') + (dim ? ' rm-dim' : ''), tabindex: 0, role: 'button', 'data-id': p.id,
+        'aria-label': p.name + (a ? ': ' + M.access[a].label : '') + (isTied ? ' (' + st.person.name + ')' : ''), 'aria-pressed': p === st.sel ? 'true' : 'false'});
+      var r = 5 + Math.min(5, Math.sqrt(p.n));
+      el('circle', {cx: x, cy: y, r: Math.max(r + 3, 14), 'class': 'rm-touch'}, g);
+      el('circle', {cx: x, cy: y, r: r + 3, 'class': 'rm-ring'}, g);
+      var dot = el('circle', {cx: x, cy: y, r: r, 'class': 'rm-dot'}, g);
+      dot.style.fill = a ? col(a) : 'var(--rm-empty)';
+      var tw = p.name.length * 7.2 + 6, lx = x + r + 6, ly = y + 4, anchor = 'start', ok = false;
+      var tries = [[r + 6, 4, 'start'], [-(r + 6), 4, 'end'], [0, -(r + 7), 'middle'], [0, r + 16, 'middle']];
+      for (var i = 0; i < tries.length; i++) {
+        var dx = tries[i][0], dy = tries[i][1], an = tries[i][2];
+        var bx = an === 'start' ? x + dx : an === 'end' ? x + dx - tw : x - tw / 2, box = [bx, y + dy - 12, bx + tw, y + dy + 3];
+        if (!hit(box, boxes)) { lx = x + dx; ly = y + dy; anchor = an; boxes.push(box); ok = true; break; }
+      }
+      boxes.push([x - r - 3, y - r - 3, x + r + 3, y + r + 3]);
+      if (ok || p === st.sel || isTied) el('text', {x: lx, y: ly, 'text-anchor': anchor}, g).textContent = p.name;
+      el('title', {}, g).textContent = p.name + (p.modern_name ? ' (' + p.modern_name + ')' : '');
+      groups.push(g);
+    });
+    groups.reverse().forEach(function (g) { over.appendChild(g); });
+    M.labels.towns.forEach(function (t) {
+      if (have[norm(t.name)]) return;
+      var X = mx(t.lon), Y = my(t.lat), x = sx(X), y = sy(Y);
+      if (x < 0 || y < 0 || x > w || y > h) return;
+      if (P.some(function (p) { return Math.hypot(p.X - X, p.Y - Y) * v.k < 14; })) return;
+      var tw = t.name.length * 6.4 + 4, box = [x + 5, y - 9, x + 5 + tw, y + 5];
+      if (hit(box, boxes)) return;
+      boxes.push(box);
+      var g = el('g', {'class': 'rm-town'}, over);
+      el('rect', {x: x - 2.2, y: y - 2.2, width: 4.4, height: 4.4}, g); el('text', {x: x + 6, y: y + 4}, g).textContent = t.name;
+    });
+    var c = el('g', {'class': 'rm-rose', transform: 'translate(34,' + (h - 40) + ')'}, over);
+    c.innerHTML = '<circle r="20"/><circle r="14"/><path d="M0-26L5 0L0 26L-5 0Z"/><path d="M-26 0L0-5L26 0L0 5Z"/><path class="rm-n" d="M0-26L5 0L-5 0Z"/><text y="-29">N</text>';
+    if (focusId != null) { var f = Array.prototype.filter.call(over.querySelectorAll('.rm-pl'), function (g) { return g.getAttribute('data-id') === focusId; })[0]; if (f) f.focus({preventScroll: true}); }
+  }
+  // pan and zoom
+  var pts = new Map(), moved = 0;
+  function zoomAt(f, cx, cy, draw) {
+    var v = st.view, k = Math.max(0.35, Math.min(60, v.k * f)); f = k / v.k;
+    v.x = cx - (cx - v.x) * f; v.y = cy - (cy - v.y) * f; v.k = k;
+    if (draw !== false) renderMap();
+  }
+  svg.addEventListener('pointerdown', function (e) { pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; });
+  svg.addEventListener('pointermove', function (e) {
+    if (!pts.has(e.pointerId)) return;
+    var prev = Array.from(pts.values()).map(function (a) { return a.slice(); });
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    var cur = Array.from(pts.values());
+    if (cur.length === 1) {
+      var dx = cur[0][0] - prev[0][0], dy = cur[0][1] - prev[0][1];
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (moved > 4) { try { svg.setPointerCapture(e.pointerId); } catch (err) {} st.view.x += dx; st.view.y += dy; renderMap(); }
+    } else if (cur.length === 2) {
+      var d = function (a) { return Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); }, c = function (a) { return [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2]; };
+      var f = d(cur) / (d(prev) || 1), cc = c(cur), pc = c(prev), r = svg.getBoundingClientRect();
+      moved += 10;
+      zoomAt(f, cc[0] - r.left, cc[1] - r.top, false); st.view.x += cc[0] - pc[0]; st.view.y += cc[1] - pc[1]; renderMap();
+    }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { svg.addEventListener(n, function (e) { pts.delete(e.pointerId); }); });
+  svg.addEventListener('wheel', function (e) { e.preventDefault(); var r = svg.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+  var mid = function (f) { var s = size(); zoomAt(f, s[0] / 2, s[1] / 2); };
+  $('.rm-zi').addEventListener('click', function () { mid(1.5); });
+  $('.rm-zo').addEventListener('click', function () { mid(1 / 1.5); });
+  $('.rm-zf').addEventListener('click', home);
+  if (bord) bord.addEventListener('click', function () { setBorders(!st.borders); });
+  var placeOf = function (t) { var g = t && t.closest ? t.closest('.rm-pl') : null; return g ? M.placeById[g.getAttribute('data-id')] : null; };
+  svg.addEventListener('click', function (e) { if (moved > 4) return; var p = placeOf(e.target); if (p) choose(p); });
+  svg.addEventListener('keydown', function (e) {
+    var p = placeOf(e.target);
+    if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(p, false, true); return; }
+    var step = 60, k = e.key;
+    if (k === 'ArrowLeft') st.view.x += step; else if (k === 'ArrowRight') st.view.x -= step; else if (k === 'ArrowUp') st.view.y += step; else if (k === 'ArrowDown') st.view.y -= step;
+    else if (k === '+' || k === '=') { e.preventDefault(); mid(1.5); return; } else if (k === '-' || k === '_') { e.preventDefault(); mid(1 / 1.5); return; } else return;
+    e.preventDefault(); renderMap();
+  });
+
+  /* ---- pane ---- */
+  function links(list, dflt) {
+    return list.map(function (u, i) { return ' \u00b7 <a href="' + esc(u.url) + '" target="_blank" rel="noopener noreferrer">' + esc(u.label || dflt + (list.length > 1 ? ' ' + (i + 1) : '')) + '</a>'; }).join('');
+  }
+  function card(r, place) {
+    var title = recordTitle(r, M);
+    return '<div class="rm-card" style="border-left-color:' + col(r.access) + '"><div><b>' + esc(title) + '</b>, ' + esc(yearsText(r, S)) + (place ? ' \u00b7 ' + esc(place.name) : '') + '</div>' +
+      '<div class="rm-meta">' + sw(r.access) + esc(M.access[r.access].label) + (r.title && r.community ? ' \u00b7 ' + esc(r.community) : '') + (r.site ? ' \u00b7 ' + esc(r.site) : '') + links(r.urls, S.open) + links(r.index_urls, S.index) + '</div>' +
+      (r.repository || r.reference ? '<div class="rm-meta">' + esc([r.repository, r.reference].filter(Boolean).join(', ')) + '</div>' : '') +
+      (r.notes ? '<div>' + esc(r.notes) + '</div>' : '') +
+      (r.verified ? '<div class="rm-meta">' + esc(S.checked) + ' ' + esc(formatDate(parseDate(r.verified), S.months) || r.verified) + '</div>' : '') + '</div>';
+  }
+  function tlWidth() { return Math.max(260, Math.floor(pane.clientWidth || 800)); }
+  function personEvents(place) {
+    if (!st.person) return [];
+    return st.person.events.filter(function (e) { return e.t != null; }).map(function (e) {
+      return {t: e.t, text: e.short, here: e.place === place.id, title: e.label + ', ' + e.dateText + (e.placeName ? ', ' + e.placeName : '') + (e.notes ? ': ' + e.notes : '')};
+    });
+  }
+  function timeline(p, span) {
+    var o = {W: tlWidth(), events: personEvents(p), year: st.year};
+    if (span) { o.y0 = span[0]; o.y1 = span[1]; }
+    var T = timelineLayout(p, M, o);
+    if (!T) return '';
+    var f = function (n) { return n.toFixed(1); };
+    var s = '<svg class="rm-tl' + (T.narrow ? ' rm-narrow' : '') + '" data-place="' + esc(p.id) + '" width="' + T.W + '" height="' + T.H + '" viewBox="0 0 ' + T.W + ' ' + T.H + '" role="group" aria-label="' + esc(fmt(S.timeline_label, {name: p.name})) + '">';
+    T.ticks.forEach(function (t) { s += '<line class="rm-tick" x1="' + f(t.x) + '" x2="' + f(t.x) + '" y1="' + T.top + '" y2="' + T.bottom + '"/><text class="rm-axis" x="' + f(t.x) + '" y="' + (T.H - 6) + '">' + t.year + '</text>'; });
+    T.rows.forEach(function (row) {
+      if (row.first) s += '<text class="rm-rowlab" tabindex="0" role="button" data-act="type" data-t="' + esc(row.type) + '" x="4" y="' + row.labelY + '">' + esc(row.label) + '</text>';
+      row.segs.forEach(function (g) {
+        var r = g.rec, tip = recordTitle(r, M) + ', ' + yearsText(r, S) + ': ' + M.access[r.access].label;
+        s += '<rect class="rm-seg" tabindex="0" role="button" aria-pressed="false" data-act="seg" data-i="' + r.i + '" aria-label="' + esc(tip) + '" x="' + f(g.x) + '" y="' + row.y + '" width="' + f(g.w) + '" height="' + row.h + '" rx="1.5" style="fill:' + col(r.access) + '"' + (r.access === 'none' || r.access === 'lost' ? ' stroke-dasharray="3 2"' : '') + '><title>' + esc(tip) + '</title></rect>';
+      });
+    });
+    if (T.yearX != null) s += '<line class="rm-yr" x1="' + f(T.yearX) + '" x2="' + f(T.yearX) + '" y1="' + (T.top - 2) + '" y2="' + T.bottom + '"><title>' + st.year + '</title></line>';
+    T.marks.forEach(function (m) {
+      var ly = m.row * 16 + 12;
+      s += '<g class="rm-ev' + (m.here ? '' : ' rm-away') + '"><title>' + esc(m.title) + '</title><line x1="' + f(m.x) + '" x2="' + f(m.x) + '" y1="' + (ly + 3) + '" y2="' + T.bottom + '"/>' +
+        '<rect x="' + f(m.lx - m.w / 2) + '" y="' + (ly - 11) + '" width="' + f(m.w) + '" height="14" rx="2"/><text x="' + f(m.lx) + '" y="' + ly + '">' + esc(m.text) + '</text></g>';
+    });
+    return s + '</svg>';
+  }
+  function personKey() {
+    return st.person ? '<p class="rm-key"><span class="rm-keyline"></span>' + esc(fmt(S.person_key, {name: st.person.name})) + '</p>' : '';
+  }
+  function personLine(pr, place) {
+    var evs = place ? pr.events.filter(function (e) { return e.place === place.id; }) : [];
+    return '<li><button type="button" class="rm-link' + (pr === st.person ? ' rm-on' : '') + '" data-act="person" data-id="' + esc(pr.id) + '"' + (pr === st.person ? ' aria-pressed="true"' : '') + '>' + esc(pr.name) + '</button>' +
+      (pr.life ? ' <span class="rm-meta">(' + esc(pr.life) + ')</span>' : '') +
+      (evs.length ? ' <span class="rm-meta">\u00b7 ' + esc(evs.map(function (e) { return e.short; }).join(', ')) + '</span>' : '') + '</li>';
+  }
+  function placeHTML(p) {
+    var sub = [p.jurisdictions.join('; '), p.modern_name && S.today + ' ' + p.modern_name].filter(Boolean).join(' \u00b7 ');
+    return '<' + H2 + ' class="rm-h2">' + esc(p.name) + '</' + H2 + '>' +
+      (p.alt_names.length ? '<p class="rm-subl">' + esc(S.also) + ' ' + esc(p.alt_names.join(', ')) + '</p>' : '') +
+      (sub ? '<p class="rm-subl">' + esc(sub) + '</p>' : '') +
+      (p.families.length ? '<p class="rm-fam">' + esc(S.families) + ': ' + esc(p.families.join(', ')) + '</p>' : '') +
+      (p.notes ? '<p>' + esc(p.notes) + '</p>' : '') +
+      (p.links.length ? '<p class="rm-meta">' + links(p.links, S.open).replace(/^ \u00b7 /, '') + '</p>' : '') +
+      (function () { var t = timeline(p); return t ? t + '<p class="rm-hint">' + esc(S.timeline_hint) + '</p>' + personKey() : ''; })() +
+      (p.people.length ? '<' + H3 + ' class="rm-h3">' + esc(S.people_here) + '</' + H3 + '><ul class="rm-people" tabindex="0" aria-label="' + esc(S.people_here) + '">' + p.people.map(function (pr) { return personLine(pr, p); }).join('') + '</ul>' : '') +
+      '<' + H3 + ' class="rm-h3">' + esc(S.records_heading) + '</' + H3 + '><div class="rm-recs"></div>';
+  }
+  function renderRecs(keepHeight) {
+    var box = pane.querySelector('.rm-recs'), p = st.sel;
+    if (!box || !p) return;
+    // Keep the page from jumping when the list gets shorter.
+    box.style.minHeight = keepHeight && st.filter ? box.offsetHeight + 'px' : '';
+    var allRecs = filterRecords(p, M, null), shown = filterRecords(p, M, st.filter);
+    box.innerHTML = (st.filter ? '<div class="rm-filter" role="status"><span>' + esc(fmt(S.filter_status, {n: shown.length, total: allRecs.length})) + '</span> <button type="button" data-act="clear-filter">' + esc(S.clear_filter) + '</button></div>' : '') +
+      (allRecs.length ? shown.map(function (r) { return card(r); }).join('') : '<p>' + esc(S.records_none) + '</p>');
+    Array.prototype.forEach.call(pane.querySelectorAll('.rm-seg'), function (s) {
+      var on = !!st.filter && st.filter.has(+s.getAttribute('data-i'));
+      s.classList.toggle('rm-hl', on); s.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function hitHTML(p, y) {
+    var rs = p.records.filter(function (r) { return y == null || covers(r, y); });
+    return '<li><button type="button" class="rm-hit" data-act="place" data-zoom="1" data-id="' + esc(p.id) + '"><b>' + esc(p.name) + '</b> <span class="rm-subl">' + esc(p.jurisdictions[0] || p.modern_name || '') + '</span><br><span class="rm-meta">' +
+      (y == null ? (rs.length === 1 ? S.one_record : fmt(S.n_records, {n: rs.length})) : rs.map(function (r) { return '<span class="rm-nb">' + sw(r.access) + esc(recordTitle(r, M)) + ' ' + esc(yearsText(r, S)) + '</span>'; }).join(' ')) + '</span></button></li>';
+  }
+  function listHTML() {
+    var res = st.res, s = '';
+    if (!res) {
+      s = '<' + H2 + ' class="rm-h2">' + esc(S.places_heading) + '</' + H2 + '><ul class="rm-hits">' + P.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (p) { return hitHTML(p, null); }).join('') + '</ul>';
+      if (hasPeople) s += '<' + H2 + ' class="rm-h2">' + esc(S.people_heading) + '</' + H2 + '><ul class="rm-people rm-tall" tabindex="0" aria-label="' + esc(S.people_heading) + '">' + M.people.map(function (pr) { return personLine(pr); }).join('') + '</ul>';
+      return s;
+    }
+    s = '<' + H2 + ' class="rm-h2">' + esc(res.kind === 'year' ? fmt(S.covers, {year: res.year}) : fmt(S.matching, {q: res.query})) + '</' + H2 + '>';
+    if (!res.places.length && !res.people.length) return s + '<p>' + esc(S.nothing) + '</p>';
+    if (res.people.length) s += '<' + H3 + ' class="rm-h3">' + esc(S.people_heading) + '</' + H3 + '><ul class="rm-people rm-tall">' + res.people.map(function (pr) { return personLine(pr); }).join('') + '</ul>';
+    if (res.places.length) s += (res.people.length ? '<' + H3 + ' class="rm-h3">' + esc(S.places_heading) + '</' + H3 + '>' : '') + '<ul class="rm-hits">' + res.places.map(function (p) { return hitHTML(p, res.year); }).join('') + '</ul>';
+    return s;
+  }
+  function personHTML(pr) {
+    var tied = pr.places.map(function (id) { return M.placeById[id]; });
+    var span = yearSpan(tied, pr.events.filter(function (e) { return e.place; }));
+    return '<div class="rm-ph"><' + H2 + ' class="rm-h2">' + esc(pr.name) + (pr.life ? ' <span class="rm-life">' + esc(pr.life) + '</span>' : '') + '</' + H2 + '><button type="button" data-act="clear-person">' + esc(S.clear_person) + '</button></div>' +
+      (pr.alt_names.length ? '<p class="rm-subl">' + esc(S.also) + ' ' + esc(pr.alt_names.join(', ')) + '</p>' : '') +
+      (pr.notes ? '<p>' + esc(pr.notes) + '</p>' : '') +
+      (pr.url ? '<p class="rm-meta"><a href="' + esc(pr.url) + '" target="_blank" rel="noopener noreferrer">' + esc(S.open) + '</a></p>' : '') +
+      (pr.events.length ? '<' + H3 + ' class="rm-h3">' + esc(S.events_heading) + '</' + H3 + '><ul class="rm-events">' + pr.events.map(function (e) {
+        return '<li><span class="rm-evd">' + esc(e.dateText || '\u2014') + '</span> <b>' + esc(e.label) + '</b>' +
+          (e.place ? ' \u00b7 <button type="button" class="rm-link" data-act="place" data-id="' + esc(e.place) + '">' + esc(e.placeName) + '</button>' : e.placeName ? ' \u00b7 ' + esc(e.placeName) : '') +
+          (e.notes ? ' \u00b7 ' + esc(e.notes) : '') + (e.url ? ' \u00b7 <a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(S.open) + '</a>' : '') + '</li>';
+      }).join('') + '</ul>' : '') +
+      (tied.length ? '<' + H3 + ' class="rm-h3">' + esc(S.person_places_heading) + '</' + H3 + '>' + personKey() + tied.map(function (p) {
+        return '<div class="rm-pt"><button type="button" class="rm-link rm-ptn" data-act="place" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button> <span class="rm-subl">' + esc(p.jurisdictions[0] || p.modern_name || '') + '</span>' +
+          (timeline(p, span) || '<p class="rm-meta">' + esc(S.no_dated) + '</p>') + '</div>';
+      }).join('') : '');
+  }
+  function renderChip() {
+    var pr = st.person;
+    chip.hidden = !pr;
+    chip.innerHTML = pr ? '<span>' + esc(fmt(S.person_chip, {name: pr.name + (pr.life ? ' (' + pr.life + ')' : '')})) + '</span> ' +
+      (st.sel || st.res ? '<button type="button" data-act="person-view">' + esc(S.person_details) + '</button> ' : '') + '<button type="button" data-act="clear-person">' + esc(S.clear_person) + '</button>' : '';
+  }
+  var paneW = 0;
+  function renderPane() {
+    paneW = pane.clientWidth;
+    if (st.sel) { pane.innerHTML = placeHTML(st.sel); renderRecs(); }
+    else if (st.person && !st.res) pane.innerHTML = personHTML(st.person);
+    else pane.innerHTML = listHTML();
+    renderChip();
+  }
+  function toPane() {
+    if (win.matchMedia && win.matchMedia('(max-width:700px)').matches && pane.scrollIntoView) pane.scrollIntoView({behavior: reduce() ? 'auto' : 'smooth', block: 'start'});
+  }
+
+  /* ---- actions ---- */
+  function choose(p, zoom, quiet) {
+    st.sel = p; st.hits = null; st.res = null; st.filter = null;
+    var v = st.view;
+    if (zoom || v.k < 4) { var s = size(), k = zoom ? Math.max(v.k, 5) : Math.max(v.k, Math.min(14, 5)); st.view = {k: k, x: s[0] / 2 - k * p.X, y: s[1] / 2 - k * p.Y}; }
+    renderMap(); renderPane();
+    if (!quiet) toPane();
+  }
+  function choosePerson(pr, keepPlace) {
+    st.person = pr; st.hits = null; st.res = null; st.year = null; q.value = '';
+    if (!keepPlace) { st.sel = null; st.filter = null; }
+    var tied = pr.places.map(function (id) { return M.placeById[id]; });
+    if (!st.sel && tied.length) fit(tied, 70); else renderMap();
+    // keep a chosen timeline filter when only the person changes
+    var f = st.filter; renderPane(); if (f && st.sel) { st.filter = f; renderRecs(); }
+  }
+  function clearPerson() { st.person = null; renderMap(); var f = st.filter; renderPane(); if (f && st.sel) { st.filter = f; renderRecs(); } }
+  function overview(refit) {
+    st.sel = null; st.hits = null; st.res = null; st.year = null; st.filter = null; st.person = null; q.value = '';
+    if (refit) home(); else renderMap();
+    renderPane();
+  }
+  function act(t, viaKey) {
+    var b = t.closest ? t.closest('[data-act]') : null;
+    if (!b || !container.contains(b)) return false;
+    var a = b.getAttribute('data-act'), id = b.getAttribute('data-id');
+    if (a === 'place') {
+      var p = M.placeById[id], tl = b.closest('.rm-tl');
+      if (p) choose(p, b.hasAttribute('data-zoom'));
+    } else if (a === 'person') {
+      var pr = M.personById[id];
+      if (pr) { if (pr === st.person && st.sel) clearPerson(); else choosePerson(pr, !!st.sel); }
+    } else if (a === 'clear-person') clearPerson();
+    else if (a === 'person-view') { st.sel = null; st.res = null; st.hits = null; st.filter = null; st.year = null; q.value = ''; renderMap(); renderPane(); toPane(); }
+    else if (a === 'clear-filter') {
+      st.filter = null; renderRecs();
+      var first = pane.querySelector('.rm-seg'); if (first && viaKey) first.focus({preventScroll: true});
+    } else if (a === 'seg' || a === 'type') {
+      var svgEl = b.closest('.rm-tl'), place = M.placeById[svgEl.getAttribute('data-place')];
+      if (!place) return true;
+      var set;
+      if (a === 'seg') { var i = +b.getAttribute('data-i'); set = st.sel === place && st.filter && st.filter.size === 1 && st.filter.has(i) ? null : new Set([i]); }
+      else { var ty = b.getAttribute('data-t'); set = new Set(place.records.filter(function (r) { return r.type === ty; }).map(function (r) { return r.i; })); }
+      if (st.sel !== place) { choose(place, false, true); st.filter = set; renderRecs(); }
+      else { st.filter = set; renderRecs(true); }
+    }
+    return true;
+  }
+  container.addEventListener('click', function (e) { if (!svg.contains(e.target)) act(e.target, e.detail === 0); });
+  pane.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.namespaceURI === NS && e.target.hasAttribute('data-act')) { e.preventDefault(); act(e.target, true); }
+  });
+  q.addEventListener('input', function () {
+    var res = search(M, q.value);
+    st.sel = null; st.filter = null;
+    if (res.kind === 'empty') { st.res = null; st.hits = null; st.year = null; if (q.value.trim()) return; renderMap(); renderPane(); return; }
+    st.year = res.year; st.res = res; st.hits = res.places;
+    if (res.kind === 'text' && res.places.length === 1 && !res.people.length) { var v = q.value; choose(res.places[0], true, true); q.value = v; return; }
+    if (res.kind === 'text' && res.people.length === 1 && !res.places.length) { var pr = res.people[0], v2 = q.value; choosePerson(pr); q.value = v2; return; }
+    renderMap(); renderPane();
+  });
+  $('.rm-all').addEventListener('click', function () { overview(true); });
+  var rt = null;
+  win.addEventListener('resize', function () {
+    renderMap();
+    clearTimeout(rt);
+    rt = setTimeout(function () { if (Math.abs(pane.clientWidth - paneW) > 8) { var f = st.filter; renderPane(); if (f && st.sel) { st.filter = f; renderRecs(); } } }, 150);
+  });
+
+  setBorders(st.borders);
+  home(); renderPane();
+  return {
+    model: M, state: st,
+    selectPlace: function (id) { var p = M.placeById[id]; if (p) choose(p, true, true); },
+    selectPerson: function (id) { var p = M.personById[id]; if (p) choosePerson(p); },
+    clear: function () { overview(true); }
+  };
+}
+
+function getJSON(url) {
+  return fetch(url, {credentials: 'same-origin'}).then(function (r) { if (!r.ok) throw new Error(url + ': HTTP ' + r.status); return r.json(); });
+}
+// Fill one container. Its data comes from a JSON script inside it, or from the address in data-records-map.
+function init(container) {
+  if (container.__recordsMap) return Promise.resolve(container.__recordsMap);
+  var inline = container.querySelector('script[type="application/json"]');
+  var src = container.getAttribute('data-records-map'), bsrc = container.getAttribute('data-basemap');
+  var data = inline ? Promise.resolve().then(function () { return JSON.parse(inline.textContent); }) : src ? getJSON(src) : Promise.reject(new Error('no data: set data-records-map to the address of a data file'));
+  var bm = bsrc === 'none' ? Promise.resolve(null) : bsrc ? getJSON(bsrc).catch(function () { return BASEMAP; }) : Promise.resolve(BASEMAP);
+  container.__recordsMap = Promise.all([data, bm]).then(function (r) { return mount(container, r[0], r[1]); });
+  return container.__recordsMap.catch(function (err) {
+    container.classList.add('rm');
+    container.innerHTML = '<p class="rm-error" role="alert">' + esc(STR.load_error) + ' ' + (root.location && root.location.protocol === 'file:' ? esc(STR.load_error_file) + ' ' : '') + '<small>' + esc(err && err.message) + '</small></p>';
+    if (root.console) root.console.error('[records-map]', err);
+    return null;
+  });
+}
+function initAll() { Array.prototype.forEach.call(root.document.querySelectorAll('[data-records-map]'), init); }
+
+var api = {version: VERSION, mount: mount, init: init, initAll: initAll, core: core};
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+if (root && root.document) {
+  root.RecordsMap = api;
+  if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', initAll); else initAll();
+}
+})(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);

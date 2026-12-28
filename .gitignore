@@ -1,0 +1,6 @@
+dist/
+local/
+records-data.json
+*.local.json
+__pycache__/
+.DS_Store

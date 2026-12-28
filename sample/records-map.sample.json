@@ -1,0 +1,1494 @@
+{
+  "$schema": "../schema/records-map.schema.json",
+  "schema_version": "1.0",
+  "site": {
+    "title": "Records of the Old Country",
+    "subtitle": "A sample map: where the registers are, for which years, and how they can be read",
+    "language": "en",
+    "intro": "This is sample data for the Records Map tool. The towns are real, but the families are invented, and the record series, years, and references are illustrative only: do not use this page as a research guide.",
+    "footnote": "Sample data. A blank stretch of years means only that nothing has been entered there, not that no record exists.",
+    "map": {
+      "bounds": {
+        "west": 14.5,
+        "south": 45.8,
+        "east": 29.5,
+        "north": 51.6
+      },
+      "show_modern_borders": false,
+      "labels": {
+        "regions": [
+          {
+            "name": "Galicia",
+            "lat": 49.6,
+            "lon": 23.2,
+            "span": 2.4
+          },
+          {
+            "name": "Bukovina",
+            "lat": 48.05,
+            "lon": 25.75,
+            "span": 1.1
+          },
+          {
+            "name": "Bessarabia",
+            "lat": 47.1,
+            "lon": 28.6,
+            "span": 1.5
+          },
+          {
+            "name": "Moldavia",
+            "lat": 46.7,
+            "lon": 26.9,
+            "span": 1.3
+          },
+          {
+            "name": "Hungary",
+            "lat": 47.1,
+            "lon": 19.6,
+            "span": 2.6
+          },
+          {
+            "name": "Transylvania",
+            "lat": 46.3,
+            "lon": 24.2,
+            "span": 1.7
+          },
+          {
+            "name": "Russian Poland",
+            "lat": 52.0,
+            "lon": 20.8,
+            "span": 2.2
+          },
+          {
+            "name": "Bohemia",
+            "lat": 49.9,
+            "lon": 14.6,
+            "span": 1.8
+          },
+          {
+            "name": "Moravia",
+            "lat": 49.3,
+            "lon": 17.1,
+            "span": 1.2
+          },
+          {
+            "name": "Podolia",
+            "lat": 48.8,
+            "lon": 27.6,
+            "span": 1.4
+          },
+          {
+            "name": "Volhynia",
+            "lat": 50.9,
+            "lon": 26.4,
+            "span": 1.5
+          },
+          {
+            "name": "Wallachia",
+            "lat": 44.6,
+            "lon": 25.6,
+            "span": 1.8
+          },
+          {
+            "name": "Silesia",
+            "lat": 50.9,
+            "lon": 17.4,
+            "span": 1.3
+          },
+          {
+            "name": "Lower Austria",
+            "lat": 48.3,
+            "lon": 15.7,
+            "span": 1.0
+          }
+        ],
+        "seas": [
+          {
+            "name": "Baltic Sea",
+            "lat": 55.2,
+            "lon": 17.5
+          },
+          {
+            "name": "Black Sea",
+            "lat": 43.6,
+            "lon": 31.5
+          },
+          {
+            "name": "Adriatic",
+            "lat": 44.0,
+            "lon": 14.0
+          }
+        ],
+        "towns": [
+          {
+            "name": "Warsaw",
+            "lat": 52.23,
+            "lon": 21.01
+          },
+          {
+            "name": "Prague",
+            "lat": 50.08,
+            "lon": 14.43
+          },
+          {
+            "name": "Kiev",
+            "lat": 50.45,
+            "lon": 30.52
+          },
+          {
+            "name": "Odessa",
+            "lat": 46.48,
+            "lon": 30.73
+          },
+          {
+            "name": "Bucharest",
+            "lat": 44.43,
+            "lon": 26.1
+          },
+          {
+            "name": "Breslau",
+            "lat": 51.11,
+            "lon": 17.03
+          },
+          {
+            "name": "Lublin",
+            "lat": 51.25,
+            "lon": 22.57
+          },
+          {
+            "name": "Pressburg",
+            "lat": 48.15,
+            "lon": 17.11
+          },
+          {
+            "name": "Klausenburg",
+            "lat": 46.77,
+            "lon": 23.6
+          },
+          {
+            "name": "Belgrade",
+            "lat": 44.82,
+            "lon": 20.46
+          },
+          {
+            "name": "Agram",
+            "lat": 45.81,
+            "lon": 15.98
+          }
+        ]
+      }
+    },
+    "record_types": {
+      "school": "School records"
+    },
+    "access_categories": {
+      "none": {
+        "label": "Searched, nothing found",
+        "description": "A search of the inventories found no record series for these years"
+      }
+    }
+  },
+  "places": [
+    {
+      "id": "krakow",
+      "name": "Kraków",
+      "alt_names": [
+        "Krakau",
+        "Cracow",
+        "Kroke"
+      ],
+      "modern_name": "Kraków, Poland",
+      "lat": 50.06,
+      "lon": 19.94,
+      "jurisdictions": [
+        {
+          "name": "Free City of Kraków",
+          "from": 1815,
+          "to": 1846
+        },
+        {
+          "name": "Galicia, Austria",
+          "from": 1846,
+          "to": 1918
+        },
+        {
+          "name": "Poland",
+          "from": 1918
+        }
+      ],
+      "families": [
+        "TANNENWALD",
+        "ZILBERFADEN"
+      ],
+      "notes": "Sample entry. A large town with a long, mostly unbroken run of registers, which makes it a good place to see every kind of bar on the timeline.",
+      "links": [
+        {
+          "label": "National Archives in Kraków",
+          "url": "https://ank.gov.pl/"
+        }
+      ],
+      "records": [
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1830,
+          "to": 1913,
+          "access": "indexed_scans",
+          "repository": "National Archives in Kraków",
+          "reference": "Sample reference: fonds and volume numbers go here",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "JRI-Poland index",
+              "url": "https://jri-poland.org/"
+            }
+          ],
+          "notes": "Illustrative. The index gives the year and record number; open the scan to read the parents' names and the house number.",
+          "verified": "2026-11-02"
+        },
+        {
+          "type": "marriages",
+          "community": "Jewish",
+          "from": 1830,
+          "to": 1913,
+          "access": "indexed_scans",
+          "repository": "National Archives in Kraków",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "JRI-Poland index",
+              "url": "https://jri-poland.org/"
+            }
+          ],
+          "verified": "2026-11-02"
+        },
+        {
+          "type": "deaths",
+          "community": "Jewish",
+          "from": 1830,
+          "to": 1890,
+          "access": "indexed_scans",
+          "repository": "National Archives in Kraków",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "JRI-Poland index",
+              "url": "https://jri-poland.org/"
+            }
+          ]
+        },
+        {
+          "type": "deaths",
+          "community": "Jewish",
+          "from": 1891,
+          "to": 1913,
+          "access": "scans",
+          "repository": "National Archives in Kraków",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ],
+          "notes": "Illustrative. No name index for these years: browse the volume, which has its own alphabetical list at the back."
+        },
+        {
+          "type": "census",
+          "from": 1880,
+          "to": 1880,
+          "access": "scans",
+          "repository": "National Archives in Kraków",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ],
+          "notes": "Illustrative. Arranged by house number, not by name.",
+          "title": "Census of 1880, house by house"
+        },
+        {
+          "type": "census",
+          "from": 1890,
+          "to": 1910,
+          "access": "offline",
+          "repository": "National Archives in Kraków",
+          "notes": "Illustrative. Order copies from the archive's reading room.",
+          "title": "Censuses of 1890, 1900, and 1910"
+        }
+      ]
+    },
+    {
+      "id": "tarnow",
+      "name": "Tarnów",
+      "alt_names": [
+        "Tarnow",
+        "Tarna"
+      ],
+      "modern_name": "Tarnów, Poland",
+      "lat": 50.01,
+      "lon": 20.99,
+      "jurisdictions": [
+        {
+          "name": "Galicia, Austria",
+          "from": 1772,
+          "to": 1918
+        },
+        {
+          "name": "Poland",
+          "from": 1918
+        }
+      ],
+      "families": [
+        "ZILBERFADEN"
+      ],
+      "notes": "Sample entry. Shows a gap between two runs of the same register, and a record known to be lost.",
+      "records": [
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1808,
+          "to": 1849,
+          "access": "index",
+          "repository": "Central Archives of Historical Records (AGAD), Warsaw",
+          "site": "JRI-Poland",
+          "urls": [
+            {
+              "label": "JRI-Poland",
+              "url": "https://jri-poland.org/"
+            }
+          ],
+          "notes": "Illustrative. Index only; the page images are not online."
+        },
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1863,
+          "to": 1912,
+          "access": "indexed_scans",
+          "repository": "National Archives in Kraków",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "JRI-Poland index",
+              "url": "https://jri-poland.org/"
+            }
+          ]
+        },
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1850,
+          "to": 1862,
+          "access": "lost",
+          "notes": "Illustrative. Said to have been destroyed in a fire; nothing survives for these years."
+        },
+        {
+          "type": "marriages",
+          "community": "Jewish",
+          "from": 1849,
+          "to": 1912,
+          "access": "index",
+          "repository": "National Archives in Kraków",
+          "site": "JRI-Poland",
+          "urls": [
+            {
+              "label": "JRI-Poland",
+              "url": "https://jri-poland.org/"
+            }
+          ]
+        },
+        {
+          "type": "deaths",
+          "community": "Jewish",
+          "from": 1863,
+          "to": 1912,
+          "access": "scans",
+          "repository": "National Archives in Kraków",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ]
+        },
+        {
+          "type": "memorial_book",
+          "access": "scans",
+          "site": "New York Public Library",
+          "urls": [
+            {
+              "label": "New York Public Library",
+              "url": "https://www.nypl.org/"
+            }
+          ],
+          "notes": "Illustrative. A book has a year of publication instead of a span of years, so it is listed but not drawn on the timeline.",
+          "published": 1954,
+          "title": "Memorial book of the town (sample entry)"
+        }
+      ]
+    },
+    {
+      "id": "przemysl",
+      "name": "Przemyśl",
+      "alt_names": [
+        "Premissel",
+        "Peremyshl"
+      ],
+      "modern_name": "Przemyśl, Poland",
+      "lat": 49.78,
+      "lon": 22.77,
+      "jurisdictions": [
+        {
+          "name": "Galicia, Austria",
+          "from": 1772,
+          "to": 1918
+        },
+        {
+          "name": "Poland",
+          "from": 1918
+        }
+      ],
+      "notes": "Sample entry. A place with no people attached: the people list is simply not shown.",
+      "records": [
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1853,
+          "to": 1900,
+          "access": "indexed_scans",
+          "repository": "Central Archives of Historical Records (AGAD), Warsaw",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "JRI-Poland index",
+              "url": "https://jri-poland.org/"
+            }
+          ]
+        },
+        {
+          "type": "marriages",
+          "community": "Jewish",
+          "from": 1870,
+          "to": 1900,
+          "access": "index",
+          "repository": "Central Archives of Historical Records (AGAD), Warsaw",
+          "site": "JRI-Poland",
+          "urls": [
+            {
+              "label": "JRI-Poland",
+              "url": "https://jri-poland.org/"
+            }
+          ]
+        },
+        {
+          "type": "deaths",
+          "community": "Jewish",
+          "from": 1853,
+          "to": 1900,
+          "access": "unknown",
+          "notes": "Illustrative. Not yet looked into."
+        },
+        {
+          "type": "births",
+          "community": "Roman Catholic",
+          "from": 1790,
+          "to": 1880,
+          "access": "scans",
+          "repository": "Archdiocesan Archive, Przemyśl",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "notes": "Illustrative. The first and last years are approximate.",
+          "approximate": true
+        }
+      ]
+    },
+    {
+      "id": "lviv",
+      "name": "Lemberg",
+      "alt_names": [
+        "Lwów",
+        "Lviv",
+        "Lvov",
+        "Leopolis"
+      ],
+      "modern_name": "Lviv, Ukraine",
+      "lat": 49.84,
+      "lon": 24.03,
+      "jurisdictions": [
+        {
+          "name": "Galicia, Austria",
+          "from": 1772,
+          "to": 1918
+        },
+        {
+          "name": "Poland",
+          "from": 1918,
+          "to": 1939
+        },
+        {
+          "name": "Soviet Union",
+          "from": 1944,
+          "to": 1991
+        },
+        {
+          "name": "Ukraine",
+          "from": 1991
+        }
+      ],
+      "families": [
+        "TANNENWALD",
+        "KORNBLUEH"
+      ],
+      "notes": "Sample entry. The provincial capital; its registers are split between two archives, in Warsaw and in Lviv.",
+      "links": [
+        {
+          "label": "TsDIAL",
+          "url": "https://tsdial.archives.gov.ua/"
+        },
+        {
+          "label": "AGAD",
+          "url": "https://agad.gov.pl/"
+        }
+      ],
+      "records": [
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1814,
+          "to": 1894,
+          "access": "indexed_scans",
+          "repository": "Central Archives of Historical Records (AGAD), Warsaw",
+          "reference": "Sample reference: fonds 300",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "JRI-Poland index",
+              "url": "https://jri-poland.org/"
+            }
+          ],
+          "verified": "2026-10-15"
+        },
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1895,
+          "to": 1913,
+          "access": "index",
+          "repository": "Central State Historical Archive of Ukraine in Lviv (TsDIAL)",
+          "site": "Gesher Galicia",
+          "urls": [
+            {
+              "label": "Gesher Galicia",
+              "url": "https://www.geshergalicia.org/"
+            }
+          ]
+        },
+        {
+          "type": "marriages",
+          "community": "Jewish",
+          "from": 1801,
+          "to": 1871,
+          "access": "indexed_scans",
+          "repository": "Central Archives of Historical Records (AGAD), Warsaw",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "JRI-Poland index",
+              "url": "https://jri-poland.org/"
+            }
+          ]
+        },
+        {
+          "type": "marriages",
+          "community": "Jewish",
+          "from": 1872,
+          "to": 1913,
+          "access": "scans",
+          "repository": "Central State Historical Archive of Ukraine in Lviv (TsDIAL)",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "notes": "Illustrative. Many couples married in a religious ceremony years before the civil registration; look later than you expect."
+        },
+        {
+          "type": "deaths",
+          "community": "Jewish",
+          "from": 1805,
+          "to": 1880,
+          "access": "indexed_scans",
+          "repository": "Central Archives of Historical Records (AGAD), Warsaw",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "JRI-Poland index",
+              "url": "https://jri-poland.org/"
+            }
+          ]
+        },
+        {
+          "type": "deaths",
+          "community": "Jewish",
+          "from": 1881,
+          "to": 1913,
+          "access": "offline",
+          "repository": "Central State Historical Archive of Ukraine in Lviv (TsDIAL)",
+          "notes": "Illustrative. Write to the archive with the year and the name."
+        },
+        {
+          "type": "directories",
+          "from": 1871,
+          "to": 1916,
+          "access": "scans",
+          "site": "Polona",
+          "urls": [
+            {
+              "label": "Polona",
+              "url": "https://polona.pl/"
+            }
+          ],
+          "notes": "Illustrative. Not every year was published.",
+          "title": "Address and business directories"
+        },
+        {
+          "type": "school",
+          "from": 1880,
+          "to": 1905,
+          "access": "offline",
+          "repository": "Central State Historical Archive of Ukraine in Lviv (TsDIAL)",
+          "notes": "Illustrative. A record type defined in this file (see site.record_types).",
+          "title": "Gymnasium enrollment lists"
+        }
+      ]
+    },
+    {
+      "id": "brody",
+      "name": "Brody",
+      "alt_names": [
+        "Brod"
+      ],
+      "modern_name": "Brody, Ukraine",
+      "lat": 50.08,
+      "lon": 25.15,
+      "jurisdictions": [
+        {
+          "name": "Galicia, Austria",
+          "from": 1772,
+          "to": 1918
+        },
+        {
+          "name": "Poland",
+          "from": 1918,
+          "to": 1939
+        },
+        {
+          "name": "Ukraine",
+          "from": 1991
+        }
+      ],
+      "families": [
+        "TANNENWALD"
+      ],
+      "notes": "Sample entry. A border town; shows a search that found nothing.",
+      "records": [
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1815,
+          "to": 1861,
+          "access": "indexed_scans",
+          "repository": "Central Archives of Historical Records (AGAD), Warsaw",
+          "site": "Szukaj w Archiwach",
+          "urls": [
+            {
+              "label": "Szukaj w Archiwach",
+              "url": "https://www.szukajwarchiwach.gov.pl/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "JRI-Poland index",
+              "url": "https://jri-poland.org/"
+            }
+          ]
+        },
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1862,
+          "to": 1871,
+          "access": "none",
+          "notes": "Illustrative. Searched in both archives' inventories on the date below; no volume found for these years.",
+          "verified": "2026-09-30"
+        },
+        {
+          "type": "deaths",
+          "community": "Jewish",
+          "from": 1815,
+          "to": 1861,
+          "access": "index",
+          "repository": "Central Archives of Historical Records (AGAD), Warsaw",
+          "site": "JRI-Poland",
+          "urls": [
+            {
+              "label": "JRI-Poland",
+              "url": "https://jri-poland.org/"
+            }
+          ]
+        },
+        {
+          "type": "land",
+          "from": 1844,
+          "to": 1844,
+          "access": "scans",
+          "repository": "Central State Historical Archive of Ukraine in Lviv (TsDIAL)",
+          "site": "Gesher Galicia",
+          "urls": [
+            {
+              "label": "Gesher Galicia",
+              "url": "https://www.geshergalicia.org/"
+            }
+          ],
+          "title": "Cadastral survey: map and list of owners"
+        }
+      ]
+    },
+    {
+      "id": "kolomyia",
+      "name": "Kolomea",
+      "alt_names": [
+        "Kołomyja",
+        "Kolomyia",
+        "Kolomey"
+      ],
+      "modern_name": "Kolomyia, Ukraine",
+      "lat": 48.53,
+      "lon": 25.04,
+      "jurisdictions": [
+        {
+          "name": "Galicia, Austria",
+          "from": 1772,
+          "to": 1918
+        },
+        {
+          "name": "Poland",
+          "from": 1918,
+          "to": 1939
+        },
+        {
+          "name": "Ukraine",
+          "from": 1991
+        }
+      ],
+      "families": [
+        "HOROWICZER"
+      ],
+      "notes": "Sample entry.",
+      "records": [
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1865,
+          "to": 1894,
+          "access": "index",
+          "repository": "Central Archives of Historical Records (AGAD), Warsaw",
+          "site": "JRI-Poland",
+          "urls": [
+            {
+              "label": "JRI-Poland",
+              "url": "https://jri-poland.org/"
+            }
+          ]
+        },
+        {
+          "type": "marriages",
+          "community": "Jewish",
+          "from": 1866,
+          "to": 1880,
+          "access": "offline",
+          "repository": "Central State Historical Archive of Ukraine in Lviv (TsDIAL)"
+        },
+        {
+          "type": "deaths",
+          "community": "Jewish",
+          "from": 1865,
+          "to": 1890,
+          "access": "unknown"
+        },
+        {
+          "type": "other",
+          "access": "offline",
+          "repository": "Central State Historical Archive of Ukraine in Lviv (TsDIAL)",
+          "notes": "Illustrative. A record with no years is listed but not drawn on the timeline.",
+          "title": "Community tax lists (undated)"
+        }
+      ]
+    },
+    {
+      "id": "chernivtsi",
+      "name": "Czernowitz",
+      "alt_names": [
+        "Cernăuți",
+        "Chernivtsi",
+        "Tschernowitz"
+      ],
+      "modern_name": "Chernivtsi, Ukraine",
+      "lat": 48.29,
+      "lon": 25.94,
+      "jurisdictions": [
+        {
+          "name": "Bukovina, Austria",
+          "from": 1775,
+          "to": 1918
+        },
+        {
+          "name": "Romania",
+          "from": 1918,
+          "to": 1940
+        },
+        {
+          "name": "Soviet Union",
+          "from": 1944,
+          "to": 1991
+        },
+        {
+          "name": "Ukraine",
+          "from": 1991
+        }
+      ],
+      "families": [
+        "HOROWICZER"
+      ],
+      "notes": "Sample entry. Capital of Bukovina.",
+      "records": [
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1856,
+          "to": 1929,
+          "access": "indexed_scans",
+          "repository": "State Archive of Chernivtsi Oblast",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "JewishGen index",
+              "url": "https://www.jewishgen.org/"
+            }
+          ],
+          "verified": "2026-12-01"
+        },
+        {
+          "type": "marriages",
+          "community": "Jewish",
+          "from": 1870,
+          "to": 1929,
+          "access": "indexed_scans",
+          "repository": "State Archive of Chernivtsi Oblast",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "JewishGen index",
+              "url": "https://www.jewishgen.org/"
+            }
+          ]
+        },
+        {
+          "type": "deaths",
+          "community": "Jewish",
+          "from": 1857,
+          "to": 1929,
+          "access": "scans",
+          "repository": "State Archive of Chernivtsi Oblast",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ]
+        },
+        {
+          "type": "directories",
+          "from": 1895,
+          "to": 1936,
+          "access": "scans",
+          "notes": "Illustrative. Published irregularly.",
+          "title": "Address books"
+        },
+        {
+          "type": "census",
+          "from": 1930,
+          "to": 1930,
+          "access": "offline",
+          "repository": "State Archive of Chernivtsi Oblast",
+          "title": "Romanian census of 1930"
+        }
+      ]
+    },
+    {
+      "id": "iasi",
+      "name": "Jassy",
+      "alt_names": [
+        "Iași",
+        "Iasi",
+        "Yas"
+      ],
+      "modern_name": "Iași, Romania",
+      "lat": 47.16,
+      "lon": 27.59,
+      "jurisdictions": [
+        {
+          "name": "Moldavia",
+          "to": 1859
+        },
+        {
+          "name": "Romania",
+          "from": 1859
+        }
+      ],
+      "families": [
+        "HOROWICZER"
+      ],
+      "notes": "Sample entry. Civil registration here was by the town hall, for all faiths together.",
+      "links": [
+        {
+          "label": "Romanian National Archives",
+          "url": "https://arhivelenationale.ro/"
+        }
+      ],
+      "records": [
+        {
+          "type": "births",
+          "from": 1865,
+          "to": 1915,
+          "access": "scans",
+          "repository": "Romanian National Archives, Iași County Service",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "title": "Civil births (all faiths)"
+        },
+        {
+          "type": "marriages",
+          "from": 1865,
+          "to": 1915,
+          "access": "scans",
+          "repository": "Romanian National Archives, Iași County Service",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "title": "Civil marriages (all faiths)"
+        },
+        {
+          "type": "deaths",
+          "from": 1865,
+          "to": 1950,
+          "access": "offline",
+          "repository": "Romanian National Archives, Iași County Service",
+          "notes": "Illustrative. Later volumes are still at the town hall.",
+          "title": "Civil deaths (all faiths)"
+        }
+      ]
+    },
+    {
+      "id": "vienna",
+      "name": "Vienna",
+      "alt_names": [
+        "Wien",
+        "Vídeň",
+        "Bécs"
+      ],
+      "modern_name": "Vienna, Austria",
+      "lat": 48.21,
+      "lon": 16.37,
+      "jurisdictions": [
+        {
+          "name": "Lower Austria, Austria",
+          "to": 1918
+        },
+        {
+          "name": "Austria",
+          "from": 1918
+        }
+      ],
+      "families": [
+        "TANNENWALD",
+        "ZILBERFADEN"
+      ],
+      "notes": "Sample entry. Many families from the eastern provinces moved here; residents' registration gives every address.",
+      "links": [
+        {
+          "label": "Vienna City and State Archives",
+          "url": "https://www.wien.gv.at/kultur/archiv/"
+        }
+      ],
+      "records": [
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1826,
+          "to": 1938,
+          "access": "indexed_scans",
+          "repository": "Jewish Community of Vienna (IKG)",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "GenTeam index",
+              "url": "https://www.genteam.at/"
+            }
+          ]
+        },
+        {
+          "type": "marriages",
+          "community": "Jewish",
+          "from": 1826,
+          "to": 1938,
+          "access": "indexed_scans",
+          "repository": "Jewish Community of Vienna (IKG)",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "GenTeam index",
+              "url": "https://www.genteam.at/"
+            }
+          ]
+        },
+        {
+          "type": "deaths",
+          "community": "Jewish",
+          "from": 1826,
+          "to": 1938,
+          "access": "index",
+          "repository": "Jewish Community of Vienna (IKG)",
+          "site": "GenTeam",
+          "urls": [
+            {
+              "label": "GenTeam",
+              "url": "https://www.genteam.at/"
+            }
+          ]
+        },
+        {
+          "type": "births",
+          "community": "Roman Catholic",
+          "from": 1784,
+          "to": 1938,
+          "access": "scans",
+          "site": "Matricula",
+          "urls": [
+            {
+              "label": "Matricula",
+              "url": "https://matricula-online.eu/"
+            }
+          ],
+          "notes": "Illustrative. By parish; find the parish from the address first."
+        },
+        {
+          "type": "residents",
+          "from": 1850,
+          "to": 1948,
+          "access": "offline",
+          "repository": "Vienna City and State Archives",
+          "notes": "Illustrative. The archive searches for a fee.",
+          "title": "Residents' registration (Meldezettel)"
+        },
+        {
+          "type": "cemetery",
+          "community": "Jewish",
+          "from": 1879,
+          "to": 1945,
+          "access": "index",
+          "site": "GenTeam",
+          "urls": [
+            {
+              "label": "GenTeam",
+              "url": "https://www.genteam.at/"
+            }
+          ],
+          "title": "Central Cemetery, Jewish sections"
+        }
+      ]
+    },
+    {
+      "id": "budapest",
+      "name": "Budapest",
+      "alt_names": [
+        "Pest",
+        "Buda",
+        "Ofen"
+      ],
+      "modern_name": "Budapest, Hungary",
+      "lat": 47.5,
+      "lon": 19.04,
+      "jurisdictions": [
+        {
+          "name": "Kingdom of Hungary",
+          "to": 1918
+        },
+        {
+          "name": "Hungary",
+          "from": 1918
+        }
+      ],
+      "families": [
+        "HOROWICZER"
+      ],
+      "notes": "Sample entry. Religious registers to 1895, civil registration from October 1895.",
+      "records": [
+        {
+          "type": "births",
+          "community": "Jewish",
+          "from": 1836,
+          "to": 1895,
+          "access": "scans",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "title": "Jewish births (religious registers)"
+        },
+        {
+          "type": "births",
+          "from": 1895,
+          "to": 1920,
+          "access": "indexed_scans",
+          "repository": "Budapest City Archives",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "title": "Civil births"
+        },
+        {
+          "type": "marriages",
+          "from": 1895,
+          "to": 1950,
+          "access": "indexed_scans",
+          "repository": "Budapest City Archives",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "title": "Civil marriages"
+        },
+        {
+          "type": "deaths",
+          "from": 1895,
+          "to": 1950,
+          "access": "indexed_scans",
+          "repository": "Budapest City Archives",
+          "site": "FamilySearch",
+          "urls": [
+            {
+              "label": "FamilySearch",
+              "url": "https://www.familysearch.org/"
+            }
+          ],
+          "index_urls": [
+            {
+              "label": "Hungaricana index",
+              "url": "https://hungaricana.hu/"
+            }
+          ],
+          "title": "Civil deaths"
+        }
+      ]
+    }
+  ],
+  "people": [
+    {
+      "id": "mendel-tannenwald",
+      "name": "Mendel TANNENWALD",
+      "alt_names": [
+        "Emanuel Tannenwald"
+      ],
+      "notes": "An invented person, for the sample. A grain dealer who moved from the border to the capital, and late in life to Vienna.",
+      "events": [
+        {
+          "type": "birth",
+          "date": "1848-03-14",
+          "place": "brody"
+        },
+        {
+          "type": "marriage",
+          "date": "1872-06-18",
+          "place": "lviv",
+          "notes": "Civil marriage; the religious ceremony may have been earlier."
+        },
+        {
+          "type": "census",
+          "date": "1880",
+          "place": "lviv"
+        },
+        {
+          "type": "death",
+          "date": "1915-11-02",
+          "place": "vienna"
+        }
+      ]
+    },
+    {
+      "id": "rivka-kornblueh",
+      "name": "Rivka KORNBLUEH",
+      "alt_names": [
+        "Regina Tannenwald"
+      ],
+      "notes": "An invented person, for the sample.",
+      "events": [
+        {
+          "type": "birth",
+          "date": "1852",
+          "place": "lviv",
+          "approximate": true
+        },
+        {
+          "type": "marriage",
+          "date": "1872-06-18",
+          "place": "lviv"
+        },
+        {
+          "type": "death",
+          "date": "1921-02-09",
+          "place": "vienna"
+        }
+      ]
+    },
+    {
+      "id": "josef-tannenwald",
+      "name": "Josef TANNENWALD",
+      "notes": "An invented person, for the sample. Son of Mendel and Rivka.",
+      "events": [
+        {
+          "type": "birth",
+          "date": "1874-09-03",
+          "place": "lviv"
+        },
+        {
+          "type": "marriage",
+          "date": "1901-05-26",
+          "place": "krakow"
+        },
+        {
+          "type": "residence",
+          "date": "1910",
+          "place": "vienna"
+        },
+        {
+          "type": "death",
+          "date": "1936-01-20",
+          "place": "vienna"
+        }
+      ]
+    },
+    {
+      "id": "leib-zilberfaden",
+      "name": "Leib ZILBERFADEN",
+      "notes": "An invented person, for the sample. His birth falls in the years for which the register is lost.",
+      "events": [
+        {
+          "type": "birth",
+          "date": "1851",
+          "place": "tarnow",
+          "approximate": true
+        },
+        {
+          "type": "marriage",
+          "date": "1876",
+          "place": "tarnow"
+        },
+        {
+          "type": "death",
+          "date": "1903-08-11",
+          "place": "tarnow"
+        }
+      ]
+    },
+    {
+      "id": "chana-zilberfaden",
+      "name": "Chana ZILBERFADEN",
+      "alt_names": [
+        "Anna Tannenwald"
+      ],
+      "notes": "An invented person, for the sample. Daughter of Leib; wife of Josef TANNENWALD.",
+      "events": [
+        {
+          "type": "birth",
+          "date": "1879-12-01",
+          "place": "tarnow"
+        },
+        {
+          "type": "marriage",
+          "date": "1901-05-26",
+          "place": "krakow"
+        },
+        {
+          "type": "emigration",
+          "date": "1938-10",
+          "place": "vienna"
+        },
+        {
+          "type": "death",
+          "date": "1960",
+          "notes": "An event at a place that is not on the map uses place_name.",
+          "place_name": "New York City, NY"
+        }
+      ]
+    },
+    {
+      "id": "moritz-horowiczer",
+      "name": "Moritz HOROWICZER",
+      "alt_names": [
+        "Moses Horowiczer"
+      ],
+      "notes": "An invented person, for the sample.",
+      "events": [
+        {
+          "type": "birth",
+          "date": "1876-04-22",
+          "place": "kolomyia"
+        },
+        {
+          "type": "marriage",
+          "date": "1904-10-16",
+          "place": "chernivtsi"
+        },
+        {
+          "type": "death",
+          "date": "1930-07-05",
+          "place": "budapest"
+        }
+      ]
+    },
+    {
+      "id": "sura-federbusch",
+      "name": "Sura FEDERBUSCH",
+      "alt_names": [
+        "Sali Horowiczer"
+      ],
+      "notes": "An invented person, for the sample. Wife of Moritz HOROWICZER.",
+      "events": [
+        {
+          "type": "birth",
+          "date": "1880-01-30",
+          "place": "chernivtsi"
+        },
+        {
+          "type": "marriage",
+          "date": "1904-10-16",
+          "place": "chernivtsi"
+        },
+        {
+          "type": "residence",
+          "date": "1932",
+          "place": "iasi"
+        },
+        {
+          "type": "death",
+          "date": "1951-03-12",
+          "place": "iasi"
+        }
+      ]
+    }
+  ]
+}
