@@ -36,6 +36,7 @@ html.rm-page,html.rm-page body{margin:0;background:#f1e6cc}
 .rm-wheelhint.rm-show{opacity:1}
 .rm-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}
 .rm .rm-zoom button{width:40px;height:40px;padding:0;font-size:20px;line-height:1}
+.rm .rm-zoom button:disabled{opacity:.45;cursor:default}
 .rm-land{fill:var(--rm-land)}
 .rm-coast{fill:none;stroke:#7b6242;stroke-width:2.2;stroke-linejoin:round;opacity:.75}
 .rm-border{fill:none;stroke:#8a6d4b;stroke-width:.8;stroke-dasharray:4 3;opacity:.7}

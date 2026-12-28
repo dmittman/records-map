@@ -39,7 +39,7 @@ var STR = {
   search_placeholder_people: 'Search a place, a person, an archive, or a year',
   all_places: 'All places',
   borders: 'Today\u2019s borders',
-  zoom_in: 'Zoom in', zoom_out: 'Zoom out', zoom_fit: 'Show all places',
+  zoom_in: 'Zoom in', zoom_out: 'Zoom out', zoom_fit: 'Center on the selected place',
   map_label: 'Map of the places with records. Drag to move; pinch, hold Ctrl or Command and scroll, or use the buttons to zoom.',
   legend_note: 'The same colors are used everywhere on this page: the dots on the map, the bars on each place\u2019s timeline, the place details, and the list of records.',
   places_heading: 'The places',
@@ -580,6 +580,7 @@ function mount(container, raw, basemap) {
     var sx = function (X) { return X * v.k + v.x; }, sy = function (Y) { return Y * v.k + v.y; };
     var focusId = over.contains(doc.activeElement) ? doc.activeElement.getAttribute('data-id') : null;
     drawn = {x: v.x, y: v.y, k: v.k};
+    markCenter();
     base.setAttribute('transform', 'translate(' + v.x + ',' + v.y + ') scale(' + v.k + ')');
     over.removeAttribute('transform');
     over.textContent = '';
@@ -681,13 +682,13 @@ function mount(container, raw, basemap) {
   var mid = function (f) { var s = size(); zoomAt(f, s[0] / 2, s[1] / 2); };
   $('.rm-zi').addEventListener('click', function () { mid(1.5); });
   $('.rm-zo').addEventListener('click', function () { mid(1 / 1.5); });
-  $('.rm-zf').addEventListener('click', home);
+  $('.rm-zf').addEventListener('click', recenter);
   if (bord) bord.addEventListener('click', function () { setBorders(!st.borders); });
   var placeOf = function (t) { var g = t && t.closest ? t.closest('.rm-pl') : null; return g ? M.placeById[g.getAttribute('data-id')] : null; };
   svg.addEventListener('click', function (e) { if (moved > 4) return; var p = placeOf(e.target); if (p) choose(p); });
   svg.addEventListener('keydown', function (e) {
     var p = placeOf(e.target);
-    if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(p, false, true); return; }
+    if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(p, true); return; }
     var step = 60, k = e.key;
     if (k === 'ArrowLeft') st.view.x += step; else if (k === 'ArrowRight') st.view.x -= step; else if (k === 'ArrowUp') st.view.y += step; else if (k === 'ArrowDown') st.view.y -= step;
     else if (k === '+' || k === '=') { e.preventDefault(); mid(1.5); return; } else if (k === '-' || k === '_') { e.preventDefault(); mid(1 / 1.5); return; } else return;
@@ -915,7 +916,7 @@ function mount(container, raw, basemap) {
     else if (!p.records.length && p.people.length) meta = '<i class="rm-sw rm-sw-people"></i>' + esc(S.no_records_people) + (gaps && p.events.length ? ' \u00b7 <span class="rm-gaptxt">' + esc(count(p.events.length, 'dated_event_one', 'dated_events')) + '</span>' : '') + who;
     else if (gaps) meta = '<span class="rm-gaptxt">' + esc(count(p.gaps, 'gaps_event_one', 'gaps_events')) + '</span>' + who;
     else meta = esc(count(rs.length, 'one_record', 'n_records')) + who;
-    return '<li><button type="button" class="rm-hit" data-act="place" data-zoom="1" data-id="' + esc(p.id) + '"><b>' + esc(p.name) + '</b> <span class="rm-subl">' + esc(p.jurisdictions[0] || p.modern_name || '') + '</span><br><span class="rm-meta">' + meta + '</span></button></li>';
+    return '<li><button type="button" class="rm-hit" data-act="place" data-id="' + esc(p.id) + '"><b>' + esc(p.name) + '</b> <span class="rm-subl">' + esc(p.jurisdictions[0] || p.modern_name || '') + '</span><br><span class="rm-meta">' + meta + '</span></button></li>';
   }
   function peopleList(list, label) {
     return '<ul class="rm-people rm-tall" tabindex="0" aria-label="' + esc(label) + '">' + list.map(function (pr) { return personLine(pr); }).join('') + '</ul>';
@@ -1001,12 +1002,22 @@ function mount(container, raw, basemap) {
   }
 
   /* ---- actions ---- */
-  function choose(p, zoom, quiet) {
+  // Selecting a place never moves the map, so that neighbors can be compared; recenter() does that on request.
+  function choose(p, quiet) {
     st.sel = p; st.hits = null; st.res = null; st.filter = null;
-    var v = st.view;
-    if (zoom || v.k < 4) { var s = size(), k = zoom ? Math.max(v.k, 5) : Math.max(v.k, Math.min(14, 5)); st.view = {k: k, x: s[0] / 2 - k * p.X, y: s[1] / 2 - k * p.Y}; }
     renderMap(); renderPane();
     if (!quiet) toPane();
+  }
+  function recenter() {
+    if (st.sel) { var s = size(), k = st.view.k; st.view = {k: k, x: s[0] / 2 - k * st.sel.X, y: s[1] / 2 - k * st.sel.Y}; renderMap(); }
+    else if (st.person && st.person.places.length) fit(st.person.places.map(function (id) { return M.placeById[id]; }), 70);
+  }
+  // The button is off when there is nothing to center on, and marked when the selected place is out of view.
+  function markCenter() {
+    var b = $('.rm-zf'), s = size(), v = st.view, out = false;
+    if (st.sel) { var x = st.sel.X * v.k + v.x, y = st.sel.Y * v.k + v.y; out = x < 0 || y < 0 || x > s[0] || y > s[1]; }
+    b.disabled = !st.sel && !(st.person && st.person.places.length);
+    b.classList.toggle('rm-on', out);
   }
   function choosePerson(pr, keepPlace) {
     st.person = pr; st.hits = null; st.res = null; st.year = null; q.value = '';
@@ -1028,11 +1039,11 @@ function mount(container, raw, basemap) {
     var a = b.getAttribute('data-act'), id = b.getAttribute('data-id');
     if (a === 'place') {
       var p = M.placeById[id], tl = b.closest('.rm-tl');
-      if (p) choose(p, b.hasAttribute('data-zoom'));
+      if (p) choose(p);
     } else if (a === 'record') {
       // as a click on the record's bar would do: its place, with the list showing that record alone
       var rp = M.placeById[id];
-      if (rp) { choose(rp, true); st.filter = new Set([+b.getAttribute('data-i')]); renderRecs(); }
+      if (rp) { choose(rp); st.filter = new Set([+b.getAttribute('data-i')]); renderRecs(); }
     } else if (a === 'person') {
       var pr = M.personById[id];
       if (pr) { if (pr === st.person && st.sel) clearPerson(); else choosePerson(pr, !!st.sel); }
@@ -1050,7 +1061,7 @@ function mount(container, raw, basemap) {
       var set;
       if (a === 'seg') { var i = +b.getAttribute('data-i'); set = st.sel === place && st.filter && st.filter.size === 1 && st.filter.has(i) ? null : new Set([i]); }
       else { var ty = b.getAttribute('data-t'); set = new Set(place.records.filter(function (r) { return r.type === ty; }).map(function (r) { return r.i; })); }
-      if (st.sel !== place) { choose(place, false, true); st.filter = set; renderRecs(); }
+      if (st.sel !== place) { choose(place, true); st.filter = set; renderRecs(); }
       else { st.filter = set; renderRecs(true); }
     }
     return true;
@@ -1070,7 +1081,7 @@ function mount(container, raw, basemap) {
     st.year = res.year; st.res = res;
     // on the map, keep the places that match and the places of the record sets that match
     st.hits = res.places.concat(res.records.map(function (x) { return x.place; }).filter(function (p, i, all) { return res.places.indexOf(p) < 0 && all.indexOf(p) === i; }));
-    if (res.kind === 'text' && res.places.length === 1 && !res.people.length && !res.records.length) { var v = q.value; choose(res.places[0], true, true); q.value = v; return; }
+    if (res.kind === 'text' && res.places.length === 1 && !res.people.length && !res.records.length) { var v = q.value; choose(res.places[0], true); q.value = v; return; }
     if (res.kind === 'text' && res.people.length === 1 && !res.places.length && !res.records.length) { var pr = res.people[0], v2 = q.value; choosePerson(pr); q.value = v2; return; }
     renderMap(); renderPane();
   });
@@ -1087,7 +1098,7 @@ function mount(container, raw, basemap) {
   home(); renderPane();
   return {
     model: M, state: st,
-    selectPlace: function (id) { var p = M.placeById[id]; if (p) choose(p, true, true); },
+    selectPlace: function (id) { var p = M.placeById[id]; if (p) { choose(p, true); recenter(); } },
     selectPerson: function (id) { var p = M.personById[id]; if (p) choosePerson(p); },
     showGaps: function (on) { setGaps(on !== false); },
     clear: function () { overview(true); }
