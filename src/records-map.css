@@ -83,6 +83,8 @@ html.rm-page,html.rm-page body{margin:0;background:#f1e6cc}
 .rm-sw-none,.rm-sw-lost{border-style:dashed;border-color:var(--rm-ink)}
 .rm-sw-people{width:13px;height:13px;border-radius:50%;background:var(--rm-paper);border:2px dashed var(--rm-person);margin-left:4px;margin-right:10px}
 .rm-gaptxt{color:var(--rm-red);font-weight:600}
+.rm-pnote{border-left:5px solid var(--rm-person);padding:4px 10px;margin:8px 0;background:rgba(255,250,235,.6)}
+.rm-pnote .rm-events{margin:4px 0 0}
 .rm-gapnote{border-left:5px solid var(--rm-red);padding:4px 10px;background:rgba(255,250,235,.6)}
 .rm-nb{white-space:nowrap;margin-right:10px}
 .rm-pane{margin:0 4px;border-top:3px double var(--rm-line);padding-top:10px;min-height:6em}

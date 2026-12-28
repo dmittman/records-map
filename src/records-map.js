@@ -777,7 +777,7 @@ function mount(container, raw, basemap) {
   }
   function personLine(pr, place) {
     var evs = place ? pr.events.filter(function (e) { return e.place === place.id; }) : [];
-    return '<li><button type="button" class="rm-link' + (pr === st.person ? ' rm-on' : '') + '" data-act="person" data-id="' + esc(pr.id) + '"' + (pr === st.person ? ' aria-pressed="true"' : '') + '>' + esc(pr.name) + '</button>' +
+    return '<li><button type="button" class="rm-link' + (pr === st.person ? ' rm-on' : '') + '" data-act="person" data-id="' + esc(pr.id) + '"' + (pr === st.person ? ' aria-current="true"' : '') + '>' + esc(pr.name) + '</button>' +
       (pr.life ? ' <span class="rm-meta">(' + esc(pr.life) + ')</span>' : '') +
       (evs.length ? ' <span class="rm-meta">\u00b7 ' + evs.map(function (e) { return e.gap ? '<span class="rm-gaptxt" title="' + esc(S.gap_tag) + '">' + esc(e.short) + '</span>' : esc(e.short); }).join(', ') + '</span>' : '') + '</li>';
   }
@@ -791,6 +791,7 @@ function mount(container, raw, basemap) {
       (p.links.length ? '<p class="rm-meta">' + links(p.links, S.open).replace(/^ \u00b7 /, '') + '</p>' : '') +
       (!p.records.length && p.people.length ? '<p class="rm-gapnote"><i class="rm-sw rm-sw-people"></i>' + esc(S.no_records_people) + '.</p>' : '') +
       (p.gaps && p.records.length ? '<p class="rm-gapnote">' + esc(fmt(S.place_gaps, {n: p.gaps, total: p.events.length})) + '</p>' : '') +
+      personHere(p) +
       (function () {
         var t = tlBox(p, null, true);
         return t ? t + '<p class="rm-hint">' + (p.records.some(function (r) { return r.from != null; }) ? esc(S.timeline_hint) + ' ' : '') + esc(S.tl_hint) + '</p>' + (p.events.length ? '<p class="rm-key"><span class="rm-keytick"></span>' + esc(S.ticks_key) + '</p>' : '') + personKey() : '';
@@ -958,6 +959,21 @@ function mount(container, raw, basemap) {
     if (res.records.length) s += '<' + H3 + ' class="rm-h3">' + esc(S.records_results) + ' <span class="rm-life">' + res.records.length + '</span></' + H3 + '><ul class="rm-hits" tabindex="0" aria-label="' + esc(S.records_results) + '">' + res.records.map(recLine).join('') + '</ul>';
     return s;
   }
+  function eventItems(pr, here) {
+    return pr.events.map(function (e) {
+        return '<li><span class="rm-evd">' + esc(e.dateText || '\u2014') + '</span> <b>' + esc(e.label) + '</b>' +
+          (e.place && here && e.place === here.id ? ' \u00b7 <b>' + esc(e.placeName) + '</b>' : e.place ? ' \u00b7 <button type="button" class="rm-link" data-act="place" data-id="' + esc(e.place) + '">' + esc(e.placeName) + '</button>' : e.placeName ? ' \u00b7 ' + esc(e.placeName) : '') +
+          (e.gap ? ' \u00b7 <span class="rm-gaptxt">' + esc(S.gap_tag) + '</span>' : '') +
+          (e.notes ? ' \u00b7 ' + esc(e.notes) : '') + (e.url ? ' \u00b7 <a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(S.open) + '</a>' : '') + '</li>';
+      }).join('');
+  }
+  // In a place tied to the chosen person, their events stay in view above the timeline.
+  function personHere(p) {
+    var pr = st.person;
+    if (!pr || pr.places.indexOf(p.id) < 0) return '';
+    return '<div class="rm-pnote"><button type="button" class="rm-link" data-act="person-view">' + esc(pr.name) + '</button>' + (pr.life ? ' <span class="rm-meta">(' + esc(pr.life) + ')</span>' : '') +
+      '<ul class="rm-events">' + eventItems(pr, p) + '</ul></div>';
+  }
   function personHTML(pr) {
     var tied = pr.places.map(function (id) { return M.placeById[id]; });
     var span = personSpan(pr);
@@ -965,12 +981,7 @@ function mount(container, raw, basemap) {
       (pr.alt_names.length ? '<p class="rm-subl">' + esc(S.also) + ' ' + esc(pr.alt_names.join(', ')) + '</p>' : '') +
       (pr.notes ? '<p>' + esc(pr.notes) + '</p>' : '') +
       (pr.url ? '<p class="rm-meta"><a href="' + esc(pr.url) + '" target="_blank" rel="noopener noreferrer">' + esc(S.open) + '</a></p>' : '') +
-      (pr.events.length ? '<' + H3 + ' class="rm-h3">' + esc(S.events_heading) + '</' + H3 + '><ul class="rm-events">' + pr.events.map(function (e) {
-        return '<li><span class="rm-evd">' + esc(e.dateText || '\u2014') + '</span> <b>' + esc(e.label) + '</b>' +
-          (e.place ? ' \u00b7 <button type="button" class="rm-link" data-act="place" data-id="' + esc(e.place) + '">' + esc(e.placeName) + '</button>' : e.placeName ? ' \u00b7 ' + esc(e.placeName) : '') +
-          (e.gap ? ' \u00b7 <span class="rm-gaptxt">' + esc(S.gap_tag) + '</span>' : '') +
-          (e.notes ? ' \u00b7 ' + esc(e.notes) : '') + (e.url ? ' \u00b7 <a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(S.open) + '</a>' : '') + '</li>';
-      }).join('') + '</ul>' : '') +
+      (pr.events.length ? '<' + H3 + ' class="rm-h3">' + esc(S.events_heading) + '</' + H3 + '><ul class="rm-events">' + eventItems(pr) + '</ul>' : '') +
       (tied.length ? '<' + H3 + ' class="rm-h3">' + esc(S.person_places_heading) + '</' + H3 + '>' + personKey() + (span ? tlControls() : '') + tied.map(function (p) {
         return '<div class="rm-pt"><button type="button" class="rm-link rm-ptn" data-act="place" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button> <span class="rm-subl">' + esc(p.jurisdictions[0] || p.modern_name || '') + '</span>' +
           (tlBox(p, span, false) || '<p class="rm-meta">' + esc(S.no_dated) + '</p>') + '</div>';
@@ -1027,6 +1038,7 @@ function mount(container, raw, basemap) {
     // keep a chosen timeline filter when only the person changes
     var f = st.filter; renderPane(); if (f && st.sel) { st.filter = f; renderRecs(); }
   }
+  function showPerson() { st.sel = null; st.res = null; st.hits = null; st.filter = null; st.year = null; q.value = ''; renderMap(); renderPane(); toPane(); }
   function clearPerson() { st.person = null; renderMap(); var f = st.filter; renderPane(); if (f && st.sel) { st.filter = f; renderRecs(); } }
   function overview(refit) {
     st.sel = null; st.hits = null; st.res = null; st.year = null; st.filter = null; st.person = null; st.gaps = false; q.value = '';
@@ -1046,9 +1058,9 @@ function mount(container, raw, basemap) {
       if (rp) { choose(rp); st.filter = new Set([+b.getAttribute('data-i')]); renderRecs(); }
     } else if (a === 'person') {
       var pr = M.personById[id];
-      if (pr) { if (pr === st.person && st.sel) clearPerson(); else choosePerson(pr, !!st.sel); }
+      if (pr) { if (pr === st.person && st.sel) showPerson(); else choosePerson(pr, !!st.sel); }
     } else if (a === 'clear-person') clearPerson();
-    else if (a === 'person-view') { st.sel = null; st.res = null; st.hits = null; st.filter = null; st.year = null; q.value = ''; renderMap(); renderPane(); toPane(); }
+    else if (a === 'person-view') showPerson();
     else if (a === 'tl-in') tlZoom(0.5);
     else if (a === 'tl-out') tlZoom(2);
     else if (a === 'tl-reset') tlReset();
