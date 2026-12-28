@@ -4,6 +4,8 @@ A map and timeline of records availability, for family-history research.
 
 You list the places you research and, for each, the records that exist: which years, and how they can be read (indexed with page images, page images only, index only, in an archive, lost, …). The tool draws a historical-style map with a dot for each place, a color-coded timeline for each place, and a list that says where and how to read each record. Optionally you list people and their events; choosing a person shows their places on the map and marks their birth, marriage, death, and other dates on the timelines, so you can see at a glance whether a register survives for the year you need.
 
+Its main use is finding gaps: places where you have people but have not looked for records, and events that fall in years for which no online record is noted.
+
 Everything is driven by **one JSON data file**. There are no dependencies, no build tools beyond two Python scripts, no CDN, and no trackers. The result is static files that work on any web host, or one self-contained HTML file that works straight from a folder.
 
 ## Quick start
@@ -31,6 +33,8 @@ and open `http://localhost:8000/`.
 - **Search.** Type part of a place's name (any of its names), a surname, a person's name, or a four-digit year. A year shows the places with a record that covers it, and draws a red line on the timelines.
 - **Timeline.** One row per type of record, colored by access. Select a bar to show only that record in the list below; select a row's name to show only that type. **Clear filter** brings the whole list back.
 - **People.** Choosing a person rings their places on the map, dims the others, and draws labeled lines for their dated events on the timelines (solid for events at that place, dashed for events elsewhere). **Clear person** removes them. Each place lists the people tied to it.
+- **Gaps.** The **Gaps** button lists the places to go after: those where a person's dated event falls in a year that no online record covers (most such events first), and those that have people and no records noted at all. Other places are dimmed on the map. Below the list, **No place yet** names the people whose events are not tied to any place on the map. On a place's timeline, the **People** row has a tick for each dated event of the people there, with a count where ticks bunch; a red tick is an event with no online record for its year.
+- **Hollow dots.** A place with people and no records noted is drawn as a hollow, dashed dot.
 - **Legend.** One set of colors is used everywhere on the page: the map, the timelines, the place details, and the list of records.
 
 ## Write your own data file
@@ -124,9 +128,13 @@ Node is needed only for these checks, not to build or use the tool.
 | `scripts/convert_draft.py` | Converts the format of the first draft (`records-data.json`) to schema 1.0 |
 | `tests/sanity.cjs` | Headless checks |
 | `AGENTS.md` | Instructions for an AI agent asked to write a data file or deploy the map |
+| `LICENSE`, `NOTICE` | The Apache License 2.0, and the notices that go with copies |
 | `dist/`, `local/` | Build output and private working files; not committed |
 
 ## Limits
+
+- The Gaps view compares years only, and by default counts any online record at the place: a marriage register that covers 1851 hides a birth in 1851. Set `"gap_rule": "same_type"` in `site` to require a births register for a birth, a marriages register for a marriage, and a deaths register for a death.
+- Built for a few hundred places and about a thousand people. The script's own checks run a file of 250 places and 800 people.
 
 - The basemap covers Central and Eastern Europe (longitude 5 to 38 east, latitude 40.5 to 58.5 north). Places outside it are drawn on empty water; supply another basemap for other regions.
 - The access categories are fixed at seven; their labels and colors can be changed.
@@ -136,6 +144,16 @@ Node is needed only for these checks, not to build or use the tool.
 
 Map outlines (coastlines, rivers, lakes, and today's borders) are from [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain, cut to the region and simplified.
 
+## Prior art and acknowledgments
+
+<!-- TO BE WRITTEN. Left empty on purpose: credit for earlier tools this one learned from, and how it differs from them, goes here. -->
+
+*This section is to be written.*
+
 ## License
 
-**To be chosen.** No license has been granted yet: the owner will choose one before this repository is made public. Until then, all rights are reserved, except for the Natural Earth data in `src/basemap.json`, which is public domain.
+Copyright 2026 David Mittman.
+
+Licensed under the [Apache License, Version 2.0](LICENSE). You may use, change, and share this tool under its terms; keep the `NOTICE` file with copies you pass on. The software is provided as is, without warranties of any kind.
+
+The Natural Earth data in `src/basemap.json` is in the public domain. The sample data is invented.

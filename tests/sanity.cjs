@@ -101,7 +101,7 @@ test('a file with no people still works', () => {
 });
 if (isSample) {
   test('sample: people, their places, and their lines on the timeline', () => {
-    assert.strictEqual(core.search(M, 'tannenwald').people.length, 4); // two by name, two by a married name in alt_names
+    assert.strictEqual(core.search(M, 'tannenwald').people.length, 5); // three by name, two by a married name in alt_names
     assert.ok(core.search(M, 'krakau').places.some(p => p.id === 'krakow'));
     assert.ok(core.search(M, 'TANNENWALD').places.length >= 3, 'families match places');
     const mendel = M.personById['mendel-tannenwald'];
@@ -130,6 +130,60 @@ if (isSample) {
     assert.strictEqual(core.yearsText(M.placeById.tarnow.records[5], M.str), 'published 1954');
     assert.strictEqual(core.bestAccess(M.placeById.tarnow, 1855), 'index'); // births are lost, but marriages are indexed
     assert.strictEqual(core.bestAccess(M.placeById.tarnow, 1870), 'indexed_scans');
+    // the sample's gaps: two late events at Jassy; a place with a person and no records; one person with no place
+    assert.deepStrictEqual(core.gapPlaces(M).map(p => p.id + ':' + p.gaps), ['iasi:2', 'stanislau:1']);
+    assert.deepStrictEqual(M.unplaced.map(p => p.id), ['feige-tannenwald']);
   });
 }
+test('gaps: events with no online record, places with people and no records, people with no place', () => {
+  const m = core.normalize({ schema_version: '1.0', places: [
+    { id: 'a', name: 'A', lat: 50, lon: 20, records: [{ type: 'births', from: 1850, to: 1860, access: 'index' }, { type: 'deaths', from: 1850, to: 1900, access: 'offline' }] },
+    { id: 'b', name: 'B', lat: 50, lon: 21, records: [] },
+    { id: 'c', name: 'C', lat: 50, lon: 22 },
+    { id: 'd', name: 'D', lat: 50, lon: 23, records: [{ type: 'marriages', from: 1800, to: 1900, access: 'scans' }] }],
+    people: [
+      { id: 'p1', name: 'One', events: [{ type: 'birth', date: '1855', place: 'a' }, { type: 'death', date: '1880', place: 'a' }, { type: 'marriage', place: 'a' }] },
+      { id: 'p2', name: 'Two', events: [{ type: 'birth', date: '1840', place: 'a' }, { type: 'residence', date: '1870', place: 'b' }, { type: 'birth', date: '1850', place: 'd' }] },
+      { id: 'p3', name: 'Three', events: [{ type: 'birth', date: '1850', place_name: 'Russia' }, { type: 'death', year: 1900 }] }] });
+  const [A, B, C, D] = m.places;
+  assert.strictEqual(A.gaps, 2, 'death 1880 (offline only) and birth 1840 (before the index)');
+  assert.strictEqual(A.events.length, 3, 'the undated marriage draws no tick');
+  assert.strictEqual(B.gaps, 1); assert.strictEqual(C.gaps, 0); assert.strictEqual(D.gaps, 0);
+  assert.deepStrictEqual(core.gapPlaces(m).map(p => p.id), ['a', 'b']);
+  assert.ok(!core.isGapPlace(C) && !core.isGapPlace(D));
+  assert.deepStrictEqual(m.unplaced.map(p => p.id), ['p3']);
+  assert.strictEqual(m.personById.p3.events[0].placeName, 'Russia');
+  assert.strictEqual(core.search(m, 'three').people[0].places.length, 0);
+  // the stricter rule: a birth needs a births register
+  const strict = core.normalize({ schema_version: '1.0', site: { gap_rule: 'same_type' }, places: [{ id: 'd', name: 'D', lat: 50, lon: 23, records: [{ type: 'marriages', from: 1800, to: 1900, access: 'scans' }] }], people: [{ id: 'p', name: 'P', events: [{ type: 'birth', date: '1850', place: 'd' }, { type: 'residence', date: '1851', place: 'd' }] }] });
+  assert.strictEqual(strict.places[0].gaps, 1);
+  // ticks: a timeline exists for a place with people and no records; bunched events share a tick with a count
+  const ticks = [1870.5, 1870.6, 1871.5, 1899.5].map(t => ({ t, gap: true, label: 'x' }));
+  const T = core.timelineLayout(B, m, { W: 352, ticks });
+  assert.ok(T && T.rows.length === 0 && T.people.ticks.length >= 2);
+  assert.strictEqual(T.people.ticks.reduce((n, k) => n + k.n, 0), 4);
+  assert.ok(T.people.ticks[0].n >= 2 && T.people.ticks[0].gaps === T.people.ticks[0].n);
+  assert.strictEqual(core.timelineLayout(C, m, { W: 352 }), null);
+});
+test('scale: 250 places and 800 people stay fast', () => {
+  const places = [], people = [];
+  for (let i = 0; i < 250; i++) places.push({ id: 'p' + i, name: 'Place ' + i, alt_names: ['Ort ' + i, 'Miasto ' + i], lat: 44 + (i % 25) * 0.4, lon: 14 + Math.floor(i / 25) * 1.5,
+    records: i < 50 ? Array.from({ length: 6 }, (_, j) => ({ type: ['births', 'marriages', 'deaths'][j % 3], from: 1800 + j * 15, to: 1830 + j * 15, access: core.ACCESS_ORDER[j % 7] })) : [] });
+  for (let i = 0; i < 800; i++) people.push({ id: 'x' + i, name: 'Person ' + i + ' SURNAME' + (i % 90), events: i % 20 === 0 ? [{ type: 'birth', date: '1850' }] : [
+    { type: 'birth', date: String(1800 + i % 110), place: 'p' + (i * 7) % 250 }, { type: 'marriage', date: String(1825 + i % 110), place: 'p' + (i * 11) % 250 }, { type: 'death', date: String(1860 + i % 110), place: 'p' + (i * 13) % 250 }] });
+  let t = process.hrtime.bigint();
+  const m = core.normalize({ schema_version: '1.0', places, people });
+  const tNorm = Number(process.hrtime.bigint() - t) / 1e6;
+  t = process.hrtime.bigint();
+  for (const q of ['pl', 'surname1', 'miasto 2', '1850', 'person 79']) core.search(m, q);
+  const tSearch = Number(process.hrtime.bigint() - t) / 1e6 / 5;
+  t = process.hrtime.bigint();
+  const gp = core.gapPlaces(m);
+  for (const p of m.places) core.timelineLayout(p, m, { W: 352, ticks: p.events.map(k => ({ t: k.t, gap: k.gap, label: k.person.name })) });
+  const tLay = Number(process.hrtime.bigint() - t) / 1e6;
+  console.log(`    normalize ${tNorm.toFixed(1)} ms; one search ${tSearch.toFixed(2)} ms; gaps + 250 timelines ${tLay.toFixed(1)} ms`);
+  assert.strictEqual(m.unplaced.length, 40);
+  assert.ok(gp.length > 200 && gp[0].gaps >= gp[gp.length - 1].gaps);
+  assert.ok(tNorm < 500 && tSearch < 20 && tLay < 500);
+});
 console.log(n + ' checks passed (' + path.basename(file) + ': ' + M.places.length + ' places, ' + M.people.length + ' people)');

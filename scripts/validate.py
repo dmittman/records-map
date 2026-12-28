@@ -31,7 +31,7 @@ BASEMAP_EXTENT = {"west": 5.0, "east": 38.0, "south": 40.5, "north": 58.5}
 KNOWN = {
     "root": {"schema_version", "site", "places", "people", "$schema"},
     "site": {"title", "subtitle", "intro", "footnote", "language", "map", "access_categories", "record_types",
-             "event_types", "strings"},
+             "event_types", "strings", "gap_rule"},
     "map": {"bounds", "show_modern_borders", "labels"},
     "place": {"id", "name", "alt_names", "modern_name", "lat", "lon", "jurisdictions", "families", "notes",
               "links", "records"},
@@ -261,6 +261,8 @@ def check_site(rep, site):
             else:
                 rep.error(w, 'must be a label (text) or an object with "label"')
             found.add(k)
+    if site.get("gap_rule") is not None and site["gap_rule"] not in ("any", "same_type"):
+        rep.error("site", f'"gap_rule" must be "any" or "same_type", not {json.dumps(site["gap_rule"])}')
     s = site.get("strings")
     if s is not None and not isinstance(s, dict):
         rep.error("site.strings", "must be an object")
@@ -371,7 +373,7 @@ def validate(data):
                         rep.error(w, f'"to" ({to}) is earlier than "from" ({f})')
         recs = p.get("records")
         if recs is None:
-            rep.warn(where, 'has no "records"; the place is drawn with an empty dot')
+            pass  # a place with no records yet is drawn hollow
         elif not isinstance(recs, list):
             rep.error(where, '"records" must be a list')
         else:
@@ -414,7 +416,6 @@ def validate(data):
             if b is not None and d is not None and d < b:
                 rep.error(where, f'"death_year" ({d}) is earlier than "birth_year" ({b})')
             evs = p.get("events")
-            tied = False
             if evs is None:
                 evs = []
             elif not isinstance(evs, list):
@@ -451,14 +452,10 @@ def validate(data):
                     if not isinstance(pl, str) or pl not in place_ids:
                         rep.error(w, f'"place" must be the id of a place in this file; {json.dumps(pl)} is not one. '
                                      'For a place that is not on the map, use "place_name" instead.')
-                    else:
-                        tied = True
                 check_str(rep, w, e, "place_name")
                 check_str(rep, w, e, "notes")
                 if e.get("url") is not None:
                     check_url(rep, w, "url", e["url"])
-            if not tied:
-                rep.warn(where, "has no event at a place in this file, so selecting this person highlights nothing on the map")
     return rep
 
 

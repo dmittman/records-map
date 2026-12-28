@@ -82,6 +82,7 @@
         },
         "record_types": {"type": "object", "propertyNames": {"$ref": "#/$defs/id"}, "additionalProperties": {"$ref": "#/$defs/type_label"}},
         "event_types": {"type": "object", "propertyNames": {"$ref": "#/$defs/id"}, "additionalProperties": {"$ref": "#/$defs/type_label"}},
+        "gap_rule": {"enum": ["any", "same_type"], "description": "How the Gaps view decides that an event has an online record: any record type (default), or the matching type for births, marriages and deaths."},
         "strings": {"type": "object", "description": "Replacements for the page's own wording; see the data dictionary."}
       }
     },

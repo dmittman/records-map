@@ -38,6 +38,7 @@ A complete example is `sample/records-map.sample.json`.
 | `access_categories` | object | New wording or colors for the legend. See below. |
 | `record_types` | object | More record types, or new labels for the built-in ones. See below. |
 | `event_types` | object | More event types for people, or new labels for the built-in ones. See below. |
+| `gap_rule` | text | How the Gaps view decides that a person's event has an online record. `"any"` (the default): any online record at the place that covers the year. `"same_type"`: a `birth` or `baptism` needs a `births` record, a `marriage` a `marriages` record, a `death` or `burial` a `deaths` record; other events accept any record. |
 | `strings` | object | Replacements for the page's own wording (button names, headings), for translation. The keys are listed in `STR` near the top of `src/records-map.js`; a key that is not in that list is ignored. |
 
 ### `site.map`
@@ -102,7 +103,7 @@ A type that is used but not defined still works: it gets a label made from its k
 | `families` | list of text | no | Surnames tied to the place. Shown, and searched. |
 | `notes` | text | no | A paragraph about the place and its records. |
 | `links` | list of links | no | Pages about the place. |
-| `records` | list of records | no | See below. A place with none is drawn with an empty dot. |
+| `records` | list of records | no | See below. May be empty or left out: a place where people lived and no records have been looked for yet. Such a place is drawn as a hollow, dashed dot, is marked "People here, records not yet looked for", and is listed in the Gaps view. |
 
 ## A record
 
@@ -131,7 +132,13 @@ A record with `from` is drawn on the timeline. A record without it (undated, or 
 
 ## A person
 
-People are optional. They add three things to the page: people can be searched; choosing a person rings their places on the map and dims the rest, and draws their dated events as labeled lines across the timelines; and each place lists the people tied to it.
+People are optional. They add these things to the page:
+
+- people can be searched;
+- choosing a person rings their places on the map and dims the rest, and draws their dated events as labeled lines across the timelines;
+- each place lists the people tied to it, and its timeline has a **People** row with a tick for every dated event of those people;
+- the **Gaps** view (below);
+- people with no event at any place in the file are listed under **No place yet**.
 
 **Privacy: the data file is published as it is.** Put in it only what you would put on a public page. Leave out living people, or get their consent.
 
@@ -152,12 +159,20 @@ People are optional. They add three things to the page: people can be searched; 
 | `type` | id | yes | An event type (above). |
 | `date` | text | no | `"1874"`, `"1874-05"`, or `"1874-05-12"`. `year` (a number) is accepted in its place. An event with neither ties the person to the place but draws no line. |
 | `approximate` | true/false | no | Shown as "about 1851", and "b. c. 1851" on the timeline. |
-| `place` | id | no | The `id` of a place in this file. This is what ties a person to a place. |
-| `place_name` | text | no | For an event somewhere that is not on the map (`"New York City, NY"`). |
+| `place` | id | no | The `id` of a place in this file. This is what ties a person to a place. Leave it out when the place is unknown, is known only as a country, or is not on the map. |
+| `place_name` | text | no | Free text for an event with no `place`: `"Galicia"`, `"Russia"`, `"New York City, NY"`. It is shown, and ties the person to nothing. |
 | `notes` | text | no | A remark. |
 | `url` | web address | no | A page for the event or its record. |
 
 On a place's timeline, an event that happened at that place is a solid line with a filled label; an event that happened elsewhere is a dashed line with an outlined label, because it still tells you which years to look at.
+
+### Gaps
+
+An event is a **gap** when it has a `place` and a date, and no online record at that place covers its year. Online means the access categories `indexed_scans`, `scans`, and `index`; a record that is `offline`, `unknown`, `none`, or `lost` does not close a gap, and neither does an undated record. Only the year is compared. By default any type of record counts; see `site.gap_rule` for the stricter rule.
+
+The Gaps view lists the places with at least one gap, the most gaps first, and the places that have people and no records at all. It also shows the people under **No place yet**. Events with no date and events with no `place` are never gaps: nothing can be said about them.
+
+A gap means only that this file notes no online record for that year. It is a prompt to look, not a finding that nothing exists.
 
 ## What the validator checks
 
@@ -173,16 +188,15 @@ Errors (the file is not built):
 - `access` is not one of the seven categories; a key in `site.access_categories` is not one of them; a color is not a hex color;
 - a date is not `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`, or is not a real date; `verified` is not a full real date;
 - a web address has a scheme other than `http`, `https`, or `mailto`;
-- an event's `place` is not the id of a place in the file.
+- an event's `place` is not the id of a place in the file;
+- `site.gap_rule` is not `any` or `same_type`.
 
 Warnings (the file is built; `--strict` turns them into errors):
 
 - a place is outside the basemap, which often means `lat` and `lon` are swapped;
 - a record or event type is neither built in nor defined in `site`;
 - a record has `to` without `from`;
-- a place has no `records` field;
-- an event has no date, or is dated before the person's `birth_year`;
-- a person has no event at any place in the file.
+- an event has no date, or is dated before the person's `birth_year`.
 
 ## Changes to the schema
 

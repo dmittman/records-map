@@ -814,6 +814,39 @@
       ]
     },
     {
+      "id": "stanislau",
+      "name": "Stanislau",
+      "alt_names": [
+        "Stanisławów",
+        "Ivano-Frankivsk",
+        "Stanislav"
+      ],
+      "modern_name": "Ivano-Frankivsk, Ukraine",
+      "lat": 48.92,
+      "lon": 24.71,
+      "jurisdictions": [
+        {
+          "name": "Galicia, Austria",
+          "from": 1772,
+          "to": 1918
+        },
+        {
+          "name": "Poland",
+          "from": 1918,
+          "to": 1939
+        },
+        {
+          "name": "Ukraine",
+          "from": 1991
+        }
+      ],
+      "families": [
+        "HOROWICZER"
+      ],
+      "notes": "Sample entry. A place where a person lived and no records have been looked for yet: its dot is hollow, and it is listed in the Gaps view.",
+      "records": []
+    },
+    {
       "id": "kolomyia",
       "name": "Kolomea",
       "alt_names": [
@@ -1449,6 +1482,12 @@
           "place": "kolomyia"
         },
         {
+          "type": "residence",
+          "date": "1899",
+          "place": "stanislau",
+          "notes": "Apprenticed here."
+        },
+        {
           "type": "marriage",
           "date": "1904-10-16",
           "place": "chernivtsi"
@@ -1487,6 +1526,24 @@
           "type": "death",
           "date": "1951-03-12",
           "place": "iasi"
+        }
+      ]
+    },
+    {
+      "id": "feige-tannenwald",
+      "name": "Feige TANNENWALD",
+      "notes": "An invented person, for the sample. Sister of Mendel; where she was born and died is not yet known, so she is listed under \"No place yet.\"",
+      "events": [
+        {
+          "type": "birth",
+          "date": "1850",
+          "approximate": true,
+          "place_name": "Galicia"
+        },
+        {
+          "type": "death",
+          "date": "1890",
+          "approximate": true
         }
       ]
     }

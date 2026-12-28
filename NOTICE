@@ -1,0 +1,7 @@
+records-map
+Copyright 2026 David Mittman
+
+This product includes map outlines (coastlines, rivers, lakes, and national
+borders) derived from Natural Earth (https://www.naturalearthdata.com/),
+which is in the public domain. They are in src/basemap.json and are built
+into records-map.js.

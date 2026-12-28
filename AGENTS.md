@@ -28,7 +28,8 @@ You have been asked to write or update a Records Map data file, or to deploy the
 
 2. For each place, give `id`, `name`, `lat`, `lon`, and what you know of `alt_names`, `modern_name`, `jurisdictions`, `notes`, `records`.
 3. For each record series, give `type` and `access`, and what you know of `from`, `to`, `community`, `repository`, `reference`, `site`, `urls`, `index_urls`, `notes`, `verified`.
-4. Add `people` only when asked to. Each event's `place` must be the `id` of a place in the file.
+4. Add `people` only when asked to. Each event's `place` must be the `id` of a place in the file. When an event's place is unknown, or known only as a country or region, leave `place` out and put what is known in `place_name`; do not guess a town. A person with no placed event is listed under "No place yet."
+   A place where people lived and no records have been looked for is entered with `"records": []`. That is the point of the tool: it shows the gap.
 5. Run the validator. Fix every `ERROR`. Read every `WARN` and fix it or tell the user why it stands. Run it once more with `--unknown` and correct any misspelled field names it lists.
 6. Run `node tests/sanity.cjs DATAFILE` if Node is available.
 
@@ -44,7 +45,7 @@ You have been asked to write or update a Records Map data file, or to deploy the
   - `none`: a search was made and found nothing. Say in `notes` what was searched and when.
   - `lost`: known not to survive.
 - **One entry per stretch of years with one kind of access.** If births are indexed for 1830–1870 and only scanned for 1871–1900, write two records.
-- **A blank is not a claim.** Do not add `none` or `lost` entries to fill gaps. A gap on the timeline means only that nothing is entered.
+- **A blank is not a claim.** Do not add `none` or `lost` entries to fill gaps. A gap on the timeline means only that nothing is entered. The Gaps view is computed by the page (see "Gaps" in the data dictionary); there is no gap field to write.
 - **Coordinates** are decimal degrees, `lat` then `lon`, north and east positive, two to four decimals. The validator warns when a place falls outside the basemap; the usual cause is `lat` and `lon` swapped.
 - **Ids** are lower-case ASCII letters, digits, `_`, and `-`. Keep existing ids when updating a file: events refer to places by id.
 - **Years** are JSON numbers (`1874`). **Dates** of events are text: `"1874"`, `"1874-05"`, or `"1874-05-12"`. `verified` is a full date, `"2026-12-27"`: the day the entry was actually checked, not today's date by default.
@@ -69,12 +70,13 @@ Ask the user before publishing anything. Then:
 
    Use `data-heading-level="1"` on the `div` only if the map's title is the page's main heading.
 3. For a page with no site, use `OUTDIR/records-map.single.html`: it holds everything.
-4. Check the result: the page returns 200; the browser console has no errors; the number of dots on the map equals the number of places; selecting a place shows its timeline and its records; if the file has people, searching a person's name finds them.
+4. Check the result: the page returns 200; the browser console has no errors; the number of dots on the map equals the number of places; selecting a place shows its timeline and its records; if the file has people, searching a person's name finds them, and the **Gaps** button lists places.
 5. When only the data has changed, replace `records-map.json` alone, after validating it.
 
 ## Changing the tool
 
 - `src/records-map.js` has two parts: pure functions (exported as `RecordsMap.core`, covered by `tests/sanity.cjs`) and the page. Keep new logic in the first part and add a check for it.
+- The tool is under the Apache License 2.0 (`LICENSE`, `NOTICE`). Do not add code or data under terms that conflict with it, and do not fill in the README's "Prior art and acknowledgments" section unless asked.
 - No dependencies, no network requests other than the data file, no build tooling beyond the Python scripts.
 - A new optional data field raises the schema's second number. Update, together: `schema/records-map.schema.json`, `docs/data-dictionary.md`, `scripts/validate.py` (including its `KNOWN` lists), the sample, and `CHANGELOG.md`.
 - After any change: `node --check src/records-map.js && node tests/sanity.cjs && python3 scripts/validate.py sample/records-map.sample.json && python3 scripts/build.py sample/records-map.sample.json`.

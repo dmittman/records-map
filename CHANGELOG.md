@@ -11,6 +11,8 @@ First version as a standalone tool, made from the single-page draft of 27 Dec 20
 - One JSON data file drives the page: `site`, `places` with their `records`, and optional `people` with their `events`. Documented in `docs/data-dictionary.md` and `schema/records-map.schema.json`.
 - `scripts/validate.py`, `scripts/build.py`, and `scripts/convert_draft.py` (from the draft's `records-data.json`).
 - Two builds: a loader (`records-map.js`, `records-map.css`, and a data file named in a `data-records-map` attribute) for adding the map to a website, and one self-contained HTML file.
+- Gaps: a **Gaps** view listing the places where people's dated events fall in years with no online record, and the places with people and no records at all; a **People** row of ticks on each place's timeline, red where there is no online record; hollow dots for places with people and no records; a **No place yet** list of people not tied to any place. `site.gap_rule` chooses whether any record type or only the matching type closes a gap.
+- Licensed under the Apache License 2.0 (`LICENSE`, `NOTICE`).
 - People: they can be searched; choosing one rings their places on the map and draws their dated events as labeled lines on the timelines; each place lists its people. All of this is absent when the data has no people.
 - Selecting a bar on the timeline, or a row's name, filters the list of records, with a **Clear filter** button.
 - A note under the legend saying that its colors apply to the whole page.
@@ -26,6 +28,7 @@ First version as a standalone tool, made from the single-page draft of 27 Dec 20
 - Map lettering (provinces, seas, reference towns) comes from the data file instead of the script.
 - A memorial book's year is `published`, not `from`.
 - Larger touch targets for places and bars.
+- The map is not redrawn in full for every movement of a drag: the places slide with the outlines and are laid out again at intervals. A label that has no room appears when the pointer or the keyboard is on its place. Long lists scroll inside a fixed height. Checked with 250 places and 800 people.
 
 ### Removed
 
