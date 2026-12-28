@@ -26,6 +26,7 @@ First version as a standalone tool, made from the single-page draft of 27 Dec 20
 
 ### Changed from the draft
 
+- The basemap is wider: Europe to the Urals, the Caucasus, and Asia Minor (11 west to 62 east, 34 to 71.5 north), in place of Central and Eastern Europe only. It is cut at its edges instead of squeezed against them, is about 170 KB (was 62 KB), and records its own extent, which the validator reads. `scripts/make_basemap.py` cuts a basemap for any region from Natural Earth GeoJSON. The map can be zoomed out far enough to show all of it on a phone.
 - The mouse wheel no longer zooms the map on its own: an ordinary scroll over the map scrolls the page, and a brief hint ("Hold Ctrl to zoom", or ⌘ on Apple devices) appears. Ctrl or ⌘ with the wheel, or a trackpad pinch, zooms. Dragging and the **+** and **−** buttons are unchanged.
 - Selecting a bar on the timeline no longer scrolls the page to the record.
 - Timelines are drawn at the width of the screen, so their lettering stays readable on a phone; on a narrow screen each row's name is above its bars.

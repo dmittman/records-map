@@ -12,6 +12,7 @@ Standard library only.
 """
 import datetime
 import json
+import os
 import re
 import sys
 
@@ -25,8 +26,22 @@ ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 COLOR_RE = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 DATE_RE = re.compile(r"^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$")
 YEAR_MIN, YEAR_MAX = 1000, 2100
-# The extent of the basemap that ships with the tool (src/basemap.json).
-BASEMAP_EXTENT = {"west": 5.0, "east": 38.0, "south": 40.5, "north": 58.5}
+
+
+def basemap_extent(path=None):
+    """The extent of the basemap that ships with the tool, read from src/basemap.json ("extent"), or None."""
+    path = path or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "basemap.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            e = json.load(f).get("extent")
+        if all(isinstance(e[k], (int, float)) for k in ("west", "south", "east", "north")):
+            return e
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        pass
+    return None
+
+
+BASEMAP_EXTENT = basemap_extent()
 
 KNOWN = {
     "root": {"schema_version", "site", "places", "people", "$schema"},
@@ -171,12 +186,13 @@ def check_point(rep, where, obj, extent_warning=True):
     if not is_num(lon) or not -180 <= lon <= 180:
         rep.error(where, f'"lon" must be a number between -180 and 180 (decimal degrees, east positive), not {json.dumps(lon)}')
         ok = False
-    if ok and extent_warning:
+    if ok and extent_warning and BASEMAP_EXTENT:
         e = BASEMAP_EXTENT
         if not (e["west"] <= lon <= e["east"] and e["south"] <= lat <= e["north"]):
             rep.warn(where, f"lat {lat}, lon {lon} is outside the basemap that ships with the tool "
                             f"(lon {e['west']} to {e['east']}, lat {e['south']} to {e['north']}); "
-                            "the dot will be drawn on open water. Check for swapped lat and lon.")
+                            "the place is still drawn and can be selected, but on blank paper with no outlines around it. "
+                            "Check for swapped lat and lon, or cut a wider basemap with scripts/make_basemap.py.")
     return ok
 
 

@@ -117,6 +117,26 @@
             "name": "Adriatic",
             "lat": 44.0,
             "lon": 14.0
+          },
+          {
+            "name": "North Sea",
+            "lat": 56.2,
+            "lon": 3.0
+          },
+          {
+            "name": "Mediterranean Sea",
+            "lat": 35.4,
+            "lon": 18.5
+          },
+          {
+            "name": "Caspian Sea",
+            "lat": 42.0,
+            "lon": 50.6
+          },
+          {
+            "name": "Atlantic Ocean",
+            "lat": 46.5,
+            "lon": -7.5
           }
         ],
         "towns": [

@@ -46,7 +46,7 @@ You have been asked to write or update a Records Map data file, or to deploy the
   - `lost`: known not to survive.
 - **One entry per stretch of years with one kind of access.** If births are indexed for 1830–1870 and only scanned for 1871–1900, write two records.
 - **A blank is not a claim.** Do not add `none` or `lost` entries to fill gaps. A gap on the timeline means only that nothing is entered. The Gaps view is computed by the page (see "Gaps" in the data dictionary); there is no gap field to write.
-- **Coordinates** are decimal degrees, `lat` then `lon`, north and east positive, two to four decimals. The validator warns when a place falls outside the basemap; the usual cause is `lat` and `lon` swapped.
+- **Coordinates** are decimal degrees, `lat` then `lon`, north and east positive, two to four decimals. The validator warns when a place falls outside the shipped basemap's extent (Europe to the Urals and the Caucasus); the usual cause is `lat` and `lon` swapped. A place that really is outside is still drawn; say so to the user instead of moving it.
 - **Ids** are lower-case ASCII letters, digits, `_`, and `-`. Keep existing ids when updating a file: events refer to places by id.
 - **Years** are JSON numbers (`1874`). **Dates** of events are text: `"1874"`, `"1874-05"`, or `"1874-05-12"`. `verified` is a full date, `"2026-12-27"`: the day the entry was actually checked, not today's date by default.
 - **Web addresses** start with `https://` or `http://`. Never put credentials, session tokens, or personal data in an address.

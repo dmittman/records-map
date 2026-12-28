@@ -623,7 +623,7 @@ function mount(container, raw, basemap) {
   // pan and zoom
   var pts = new Map(), moved = 0;
   function zoomAt(f, cx, cy, draw) {
-    var v = st.view, k = Math.max(0.35, Math.min(60, v.k * f)); f = k / v.k;
+    var v = st.view, k = Math.max(0.07, Math.min(60, v.k * f)); f = k / v.k;
     v.x = cx - (cx - v.x) * f; v.y = cy - (cy - v.y) * f; v.k = k;
     if (draw !== false) renderMap();
   }

@@ -107,6 +107,17 @@ That is all. The script fills every element that has a `data-records-map` attrib
 - **Another basemap.** Add `data-basemap="/path/to/basemap.json"` to use your own outlines in the format of `src/basemap.json` (`countries`, `rivers`, `lakes`, as lists of `[lon, lat]` points), or `data-basemap="none"` for no outlines.
 - **From your own script.** `RecordsMap.init(element)` fills one element and returns a promise for an object with `selectPlace(id)`, `selectPerson(id)`, and `clear()`.
 
+## Cut a basemap for another region
+
+The outlines in `src/basemap.json` were cut from Natural Earth with `scripts/make_basemap.py`. To make your own you need three Natural Earth files as GeoJSON, which are not part of this repository: `ne_50m_admin_0_countries.geojson`, `ne_50m_lakes.geojson`, and `ne_10m_rivers.geojson`. Natural Earth publishes shapefiles at [naturalearthdata.com](https://www.naturalearthdata.com/downloads/); GeoJSON copies are in the `geojson` folder of its repository, [nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector). Put them in one folder and run:
+
+```sh
+python3 scripts/make_basemap.py FOLDER --bbox -11,34,62,71.5 --tolerance 0.03
+python3 scripts/build.py my-records.json
+```
+
+`--bbox` is west, south, east, north in degrees. `--tolerance` is how far, in degrees, an outline may move when it is simplified: smaller is finer and larger. `--min-island`, `--min-lake`, `--river-rank`, and `--rivers` choose what is kept; run the script with no arguments for the details. The values above are the ones the shipped file was made with (about 170 KB). The file records its own `extent`, which the validator uses to warn about places that fall outside it. Region, sea, and town lettering is not in the basemap: it comes from `site.map.labels` in your data.
+
 ## Check the tool itself
 
 ```sh
@@ -127,6 +138,7 @@ Node is needed only for these checks, not to build or use the tool.
 | `sample/records-map.sample.json` | Sample data: real towns, invented families |
 | `scripts/validate.py` | Checks a data file |
 | `scripts/build.py` | Builds `dist/` from a data file |
+| `scripts/make_basemap.py` | Cuts a basemap for any region from Natural Earth GeoJSON |
 | `scripts/convert_draft.py` | Converts the format of the first draft (`records-data.json`) to schema 1.0 |
 | `tests/sanity.cjs` | Headless checks |
 | `AGENTS.md` | Instructions for an AI agent asked to write a data file or deploy the map |
@@ -138,7 +150,7 @@ Node is needed only for these checks, not to build or use the tool.
 - The Gaps view compares years only, and by default counts any online record at the place: a marriage register that covers 1851 hides a birth in 1851. Set `"gap_rule": "same_type"` in `site` to require a births register for a birth, a marriages register for a marriage, and a deaths register for a death.
 - Built for a few hundred places and about a thousand people. The script's own checks run a file of 250 places and 800 people.
 
-- The basemap covers Central and Eastern Europe (longitude 5 to 38 east, latitude 40.5 to 58.5 north). Places outside it are drawn on empty water; supply another basemap for other regions.
+- The basemap covers Europe to the Urals, the Caucasus, and Asia Minor (longitude 11 west to 62 east, latitude 34 to 71.5 north). A place outside it is still drawn and can be selected, on blank paper, and the validator warns; cut another basemap for other regions (below).
 - The access categories are fixed at seven; their labels and colors can be changed.
 - On a touch screen, a finger on the map moves the map, not the page (as in the first draft); scroll the page from outside the map. On a timeline, a vertical swipe scrolls the page and a sideways one moves the timeline.
 

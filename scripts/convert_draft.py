@@ -42,7 +42,8 @@ TOWNS = [("Lemberg", 49.84, 24.03), ("Krakau", 50.06, 19.94), ("Warsaw", 52.23, 
          ("Klausenburg", 46.77, 23.6), ("Pressburg", 48.15, 17.11), ("Minsk", 53.9, 27.56), ("Wilna", 54.69, 25.28),
          ("K\u00f6nigsberg", 54.71, 20.51), ("Danzig", 54.35, 18.65), ("Triest", 45.65, 13.78),
          ("Agram", 45.81, 15.98), ("Belgrade", 44.82, 20.46)]
-SEAS = [("Baltic Sea", 55.2, 17.5), ("Black Sea", 43.6, 31.5), ("Adriatic", 44.0, 14.0)]
+SEAS = [("Baltic Sea", 55.2, 17.5), ("Black Sea", 43.6, 31.5), ("Adriatic", 44.0, 14.0), ("North Sea", 56.2, 3.0),
+        ("Mediterranean Sea", 35.4, 18.5), ("Caspian Sea", 42.0, 50.6), ("Atlantic Ocean", 46.5, -7.5)]
 SPAN_RE = re.compile(r"^(.*\S)\s*\((?:(to|from)\s+(\d{4})|(\d{4})\s*[-\u2013]\s*(\d{4}))\)$")
 
 
