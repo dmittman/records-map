@@ -35,8 +35,8 @@ var DEFAULT_EVENTS = {
 };
 var STR = {
   search_label: 'Search',
-  search_placeholder: 'Search a place or a year',
-  search_placeholder_people: 'Search a place, a person, or a year',
+  search_placeholder: 'Search a place, an archive, or a year',
+  search_placeholder_people: 'Search a place, a person, an archive, or a year',
   all_places: 'All places',
   borders: 'Today\u2019s borders',
   zoom_in: 'Zoom in', zoom_out: 'Zoom out', zoom_fit: 'Show all places',
@@ -44,11 +44,15 @@ var STR = {
   legend_note: 'The same colors are used everywhere on this page: the dots on the map, the bars on each place\u2019s timeline, the place details, and the list of records.',
   places_heading: 'The places',
   people_heading: 'The people',
+  all_records_heading: 'The records',
+  records_results: 'Records',
+  source_unknown: 'Source not noted',
+  group_count: '{records}, {places}', n_sets: '{n} record sets', one_set: '1 record set', n_places: '{n} places', one_place: '1 place',
   people_here: 'People here',
   records_heading: 'The records, with where and how to read them',
   records_none: 'No records are listed for this place yet.',
   also: 'also', today: 'today', families: 'Families here',
-  filter_status: 'Showing {n} of {total} records, chosen on the timeline.',
+  filter_status: 'Showing {n} of {total} records for this place.',
   clear_filter: 'Clear filter',
   clear_person: 'Clear person',
   person_details: 'Person\u2019s details',
@@ -59,7 +63,7 @@ var STR = {
   no_dated: 'No dated records are listed here.',
   covers: 'Records that cover {year}',
   matching: 'Matching \u201c{q}\u201d',
-  nothing: 'Nothing matches. Try another spelling, or a four-digit year.',
+  nothing: 'Nothing matches. Try another spelling, the name of an archive or website, or a four-digit year.',
   n_records: '{n} record series', one_record: '1 record series',
   years_unknown: 'years not established', about: 'about', published: 'published',
   open: 'Open', index: 'Index', checked: 'Checked',
@@ -76,8 +80,6 @@ var STR = {
   gap_tag: 'no online record noted for this year',
   no_records_people: 'People here, records not yet looked for',
   n_people: '{n} people', one_person: '1 person',
-  no_place_heading: 'No place yet',
-  no_place_note: 'People whose events are not yet tied to a place on this map.',
   people_row: 'People',
   ticks_key: 'Ticks in the People row are dated events of people at this place; a red tick falls in a year with no online record.',
   place_gaps: '{n} of {total} dated events of people here fall in years with no online record.',
@@ -202,6 +204,7 @@ function normalize(raw) {
       families: arr(p.families).map(String), notes: p.notes ? String(p.notes) : '', links: linkList(p.links), records: recs, people: [], events: [], gaps: 0
     };
     o.hay = norm([o.name, o.modern_name].concat(o.alt_names, o.jurisdictions, o.families).join('\n'));
+    recs.forEach(function (r) { r.hay = norm([r.title, r.repository, r.site, r.reference].join('\n')); });
     placeById[o.id] = o;
     return o;
   });
@@ -256,7 +259,8 @@ function normalize(raw) {
     footnote: site.footnote ? String(site.footnote) : '', bounds: bounds, borders: !!map.show_modern_borders,
     labels: {regions: arr(lab.regions).filter(pt), seas: arr(lab.seas).filter(pt), towns: arr(lab.towns).filter(pt)},
     access: access, types: types, events: events, str: str, places: places, placeById: placeById, people: people, personById: personById,
-    unplaced: people.filter(function (p) { return !p.places.length; }), gapRule: sameType ? 'same_type' : 'any'
+    unplaced: people.filter(function (p) { return !p.places.length; }),
+    records: places.reduce(function (all, p) { p.records.forEach(function (r) { all.push({place: p, rec: r}); }); return all; }, []), gapRule: sameType ? 'same_type' : 'any'
   };
 }
 
@@ -303,15 +307,41 @@ function search(model, q) {
   if (/^\d{4}$/.test(v)) {
     var y = +v;
     var ps = model.places.filter(function (p) { return bestAccess(p, y); }).sort(function (a, b) { return rank(bestAccess(a, y)) - rank(bestAccess(b, y)) || a.name.localeCompare(b.name); });
-    return {kind: 'year', year: y, query: v, places: ps, people: []};
+    return {kind: 'year', year: y, query: v, places: ps, people: [], records: []};
   }
-  if (v.length < 2) return {kind: 'empty', year: null, query: v, places: [], people: []};
+  if (v.length < 2) return {kind: 'empty', year: null, query: v, places: [], people: [], records: []};
   var n = norm(v);
   return {
     kind: 'text', year: null, query: v,
     places: model.places.filter(function (p) { return p.hay.indexOf(n) >= 0; }),
-    people: model.people.filter(function (p) { return p.hay.indexOf(n) >= 0; })
+    people: model.people.filter(function (p) { return p.hay.indexOf(n) >= 0; }),
+    records: sortRecords(model.records.filter(function (x) { return x.rec.hay.indexOf(n) >= 0; }), model)
   };
+}
+// Record sets in list order: by place name, then record type (in timeline order), then first year.
+function sortRecords(list, model) {
+  var order = Array.from(model.types.keys());
+  return list.slice().sort(function (a, b) {
+    return a.place.name.localeCompare(b.place.name) || order.indexOf(a.rec.type) - order.indexOf(b.rec.type) ||
+      (a.rec.from == null ? 1e9 : a.rec.from) - (b.rec.from == null ? 1e9 : b.rec.from) || a.rec.i - b.rec.i;
+  });
+}
+// Every record set, grouped by where it is held or read: the repository if given, else the site, else one last
+// group for those with neither. Groups are in alphabetical order.
+function recordGroups(model) {
+  var by = {}, names = [];
+  model.records.forEach(function (x) {
+    var name = x.rec.repository || x.rec.site || '', k = norm(name);
+    if (!by[k]) { by[k] = {name: name, items: []}; names.push(k); }
+    by[k].items.push(x);
+  });
+  return names.sort(function (a, b) { return (a === '') - (b === '') || by[a].name.localeCompare(by[b].name); }).map(function (k) {
+    var g = by[k], seen = {};
+    g.items = sortRecords(g.items, model);
+    g.places = g.items.filter(function (x) { return seen[x.place.id] ? false : (seen[x.place.id] = true); }).length;
+    if (!g.name) g.name = model.str.source_unknown;
+    return g;
+  });
 }
 // The records to list for a place: all of them in type order, or only those in the filter (a Set of record numbers).
 function filterRecords(place, model, filter) {
@@ -448,7 +478,7 @@ var core = {
   VERSION: VERSION, ACCESS_ORDER: ACCESS_ORDER, DEFAULT_ACCESS: DEFAULT_ACCESS, DEFAULT_TYPES: DEFAULT_TYPES, DEFAULT_EVENTS: DEFAULT_EVENTS, STR: STR,
   esc: esc, norm: norm, safeUrl: safeUrl, isColor: isColor, parseDate: parseDate, formatDate: formatDate, normalize: normalize, bestAccess: bestAccess,
   covers: covers, yearsText: yearsText, recordTitle: recordTitle, search: search, filterRecords: filterRecords, yearToX: yearToX, yearSpan: yearSpan,
-  timelineLayout: timelineLayout, clampWindow: clampWindow, zoomWindow: zoomWindow, panWindow: panWindow, tickStep: tickStep, wheelZoom: wheelZoom, TL_MIN_SPAN: TL_MIN_SPAN, hasOnline: hasOnline, isGapPlace: isGapPlace, gapPlaces: gapPlaces, mx: mx, my: my, fitBox: fitBox, jurisdictionText: jurisdictionText
+  sortRecords: sortRecords, recordGroups: recordGroups, timelineLayout: timelineLayout, clampWindow: clampWindow, zoomWindow: zoomWindow, panWindow: panWindow, tickStep: tickStep, wheelZoom: wheelZoom, TL_MIN_SPAN: TL_MIN_SPAN, hasOnline: hasOnline, isGapPlace: isGapPlace, gapPlaces: gapPlaces, mx: mx, my: my, fitBox: fitBox, jurisdictionText: jurisdictionText
 };
 
 /* ------------------------------------------------------------------ *
@@ -866,29 +896,41 @@ function mount(container, raw, basemap) {
   function peopleList(list, label) {
     return '<ul class="rm-people rm-tall" tabindex="0" aria-label="' + esc(label) + '">' + list.map(function (pr) { return personLine(pr); }).join('') + '</ul>';
   }
-  function unplacedHTML(list) {
-    return list.length ? '<' + H3 + ' class="rm-h3">' + esc(S.no_place_heading) + '</' + H3 + '><p class="rm-meta">' + esc(S.no_place_note) + '</p>' + peopleList(list, S.no_place_heading) : '';
+  // One record set as a line in a list. Selecting it opens its place with the record list filtered to it.
+  function recLine(x) {
+    var r = x.rec;
+    return '<li><button type="button" class="rm-hit rm-rec" data-act="record" data-id="' + esc(x.place.id) + '" data-i="' + r.i + '">' + sw(r.access) + '<b>' + esc(recordTitle(r, M)) + '</b>, ' + esc(yearsText(r, S)) +
+      ' \u00b7 ' + esc(x.place.name) + (r.reference ? '<br><span class="rm-meta">' + esc(r.reference) + '</span>' : '') + '</button></li>';
+  }
+  function heading(text, n) { return '<' + H2 + ' class="rm-h2">' + esc(text) + ' <span class="rm-life">' + n + '</span></' + H2 + '>'; }
+  function recordsHTML() {
+    var groups = recordGroups(M);
+    return heading(S.all_records_heading, M.records.length) + '<div class="rm-recgroups" tabindex="0" role="group" aria-label="' + esc(S.all_records_heading) + '">' + groups.map(function (g) {
+      return '<div class="rm-recg" role="heading" aria-level="' + (L + 2) + '">' + esc(g.name) + ' <span class="rm-meta">' + esc(fmt(S.group_count, {records: count(g.items.length, 'one_set', 'n_sets'), places: count(g.places, 'one_place', 'n_places')})) + '</span></div>' +
+        '<ul class="rm-hits">' + g.items.map(recLine).join('') + '</ul>';
+    }).join('') + '</div>';
   }
   function placesList(list, y, gaps) {
     return '<ul class="rm-hits" tabindex="0" aria-label="' + esc(S.places_heading) + '">' + list.map(function (p) { return hitHTML(p, y, gaps); }).join('') + '</ul>';
   }
   function listHTML() {
-    var res = st.res, s = '', placed = function (pr) { return pr.places.length > 0; }, not = function (pr) { return !pr.places.length; };
+    var res = st.res, s = '';
     if (!res && st.gaps) {
       var gp = gapPlaces(M);
-      return '<' + H2 + ' class="rm-h2">' + esc(S.gaps_heading) + '</' + H2 + '>' + (gp.length ? placesList(gp, null, true) : '<p>' + esc(S.gaps_none) + '</p>') + unplacedHTML(M.unplaced);
+      return '<' + H2 + ' class="rm-h2">' + esc(S.gaps_heading) + '</' + H2 + '>' + (gp.length ? placesList(gp, null, true) : '<p>' + esc(S.gaps_none) + '</p>');
     }
     if (!res) {
-      s = '<' + H2 + ' class="rm-h2">' + esc(S.places_heading) + '</' + H2 + '>' + placesList(P.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }), null);
-      if (hasPeople) s += '<' + H2 + ' class="rm-h2">' + esc(S.people_heading) + '</' + H2 + '>' + peopleList(M.people.filter(placed), S.people_heading) + unplacedHTML(M.unplaced);
+      s = heading(S.places_heading, P.length) + placesList(P.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }), null);
+      if (hasPeople) s += heading(S.people_heading, M.people.length) + peopleList(M.people, S.people_heading);
+      if (M.records.length) s += recordsHTML();
       return s;
     }
     s = '<' + H2 + ' class="rm-h2">' + esc(res.kind === 'year' ? fmt(S.covers, {year: res.year}) : fmt(S.matching, {q: res.query})) + '</' + H2 + '>';
-    if (!res.places.length && !res.people.length) return s + '<p>' + esc(S.nothing) + '</p>';
-    var a = res.people.filter(placed), b = res.people.filter(not);
-    if (a.length) s += '<' + H3 + ' class="rm-h3">' + esc(S.people_heading) + '</' + H3 + '>' + peopleList(a, S.people_heading);
-    s += unplacedHTML(b);
-    if (res.places.length) s += (res.people.length ? '<' + H3 + ' class="rm-h3">' + esc(S.places_heading) + '</' + H3 + '>' : '') + placesList(res.places, res.year);
+    if (!res.places.length && !res.people.length && !res.records.length) return s + '<p>' + esc(S.nothing) + '</p>';
+    var several = (res.people.length > 0) + (res.places.length > 0) + (res.records.length > 0) > 1;
+    if (res.people.length) s += '<' + H3 + ' class="rm-h3">' + esc(S.people_heading) + '</' + H3 + '>' + peopleList(res.people, S.people_heading);
+    if (res.places.length) s += (several ? '<' + H3 + ' class="rm-h3">' + esc(S.places_heading) + '</' + H3 + '>' : '') + placesList(res.places, res.year);
+    if (res.records.length) s += '<' + H3 + ' class="rm-h3">' + esc(S.records_results) + ' <span class="rm-life">' + res.records.length + '</span></' + H3 + '><ul class="rm-hits" tabindex="0" aria-label="' + esc(S.records_results) + '">' + res.records.map(recLine).join('') + '</ul>';
     return s;
   }
   function personHTML(pr) {
@@ -963,6 +1005,10 @@ function mount(container, raw, basemap) {
     if (a === 'place') {
       var p = M.placeById[id], tl = b.closest('.rm-tl');
       if (p) choose(p, b.hasAttribute('data-zoom'));
+    } else if (a === 'record') {
+      // as a click on the record's bar would do: its place, with the list showing that record alone
+      var rp = M.placeById[id];
+      if (rp) { choose(rp, true); st.filter = new Set([+b.getAttribute('data-i')]); renderRecs(); }
     } else if (a === 'person') {
       var pr = M.personById[id];
       if (pr) { if (pr === st.person && st.sel) clearPerson(); else choosePerson(pr, !!st.sel); }
@@ -997,9 +1043,11 @@ function mount(container, raw, basemap) {
     var res = search(M, q.value);
     st.sel = null; st.filter = null;
     if (res.kind === 'empty') { st.res = null; st.hits = null; st.year = null; if (q.value.trim()) return; renderMap(); renderPane(); return; }
-    st.year = res.year; st.res = res; st.hits = res.places;
-    if (res.kind === 'text' && res.places.length === 1 && !res.people.length) { var v = q.value; choose(res.places[0], true, true); q.value = v; return; }
-    if (res.kind === 'text' && res.people.length === 1 && !res.places.length) { var pr = res.people[0], v2 = q.value; choosePerson(pr); q.value = v2; return; }
+    st.year = res.year; st.res = res;
+    // on the map, keep the places that match and the places of the record sets that match
+    st.hits = res.places.concat(res.records.map(function (x) { return x.place; }).filter(function (p, i, all) { return res.places.indexOf(p) < 0 && all.indexOf(p) === i; }));
+    if (res.kind === 'text' && res.places.length === 1 && !res.people.length && !res.records.length) { var v = q.value; choose(res.places[0], true, true); q.value = v; return; }
+    if (res.kind === 'text' && res.people.length === 1 && !res.places.length && !res.records.length) { var pr = res.people[0], v2 = q.value; choosePerson(pr); q.value = v2; return; }
     renderMap(); renderPane();
   });
   $('.rm-all').addEventListener('click', function () { overview(true); });

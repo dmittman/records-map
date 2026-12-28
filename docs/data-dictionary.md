@@ -138,7 +138,7 @@ People are optional. They add these things to the page:
 - choosing a person rings their places on the map and dims the rest, and draws their dated events as labeled lines across the timelines;
 - each place lists the people tied to it, and its timeline has a **People** row with a tick for every dated event of those people;
 - the **Gaps** view (below);
-- people with no event at any place in the file are listed under **No place yet**.
+- a person with no event at any place in the file is still valid, is found by the search box, and has their own view; they are simply not on the map.
 
 **Privacy: the data file is published as it is.** Put in it only what you would put on a public page. Leave out living people, or get their consent.
 
@@ -170,7 +170,7 @@ On a place's timeline, an event that happened at that place is a solid line with
 
 An event is a **gap** when it has a `place` and a date, and no online record at that place covers its year. Online means the access categories `indexed_scans`, `scans`, and `index`; a record that is `offline`, `unknown`, `none`, or `lost` does not close a gap, and neither does an undated record. Only the year is compared. By default any type of record counts; see `site.gap_rule` for the stricter rule.
 
-The Gaps view lists the places with at least one gap, the most gaps first, and the places that have people and no records at all. It also shows the people under **No place yet**. Events with no date and events with no `place` are never gaps: nothing can be said about them.
+The Gaps view lists the places with at least one gap, the most gaps first, and the places that have people and no records at all. Every type of event counts, emigration included: a departure is as much a reason to look for a record as a birth. Events with no date and events with no `place` are never gaps: nothing can be said about them.
 
 A gap means only that this file notes no online record for that year. It is a prompt to look, not a finding that nothing exists.
 

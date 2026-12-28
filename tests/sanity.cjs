@@ -262,4 +262,32 @@ test('a zoomed timeline: visible-window mapping, clipped bars, re-bucketed ticks
     assert.ok(far.v1 === 1900 && far.v0 === 1840);
   }
 });
+test('the records: grouped by holder, sorted, searchable', () => {
+  const m = core.normalize({ schema_version: '1.0', places: [
+    { id: 'b', name: 'Brody', lat: 50, lon: 25, records: [
+      { type: 'deaths', from: 1820, access: 'index', repository: 'Zeta Archive', reference: 'fond 9' },
+      { type: 'births', from: 1850, to: 1860, access: 'scans', repository: 'Alpha Archive', title: 'Birth register B' },
+      { type: 'births', from: 1815, access: 'index', repository: 'alpha archive' },
+      { type: 'other', access: 'unknown' }] },
+    { id: 'a', name: 'Adamow', lat: 50, lon: 22, records: [
+      { type: 'marriages', from: 1870, access: 'scans', site: 'ExampleSearch' },
+      { type: 'births', from: 1900, access: 'offline', repository: 'Alpha Archive', site: 'ExampleSearch' }] },
+    { id: 'c', name: 'Empty', lat: 50, lon: 23 }],
+    people: [{ id: 'p', name: 'Pat', events: [{ type: 'emigration', date: '1905', place: 'b' }, { type: 'birth', date: '1851', place: 'b' }] }] });
+  assert.strictEqual(m.records.length, 6);
+  const g = core.recordGroups(m);
+  assert.deepStrictEqual(g.map(x => x.name), ['Alpha Archive', 'ExampleSearch', 'Zeta Archive', 'Source not noted'], 'alphabetical; the repository wins over the site; the unnamed group is last');
+  assert.deepStrictEqual(g.map(x => [x.items.length, x.places]), [[3, 2], [1, 1], [1, 1], [1, 1]]);
+  assert.deepStrictEqual(g[0].items.map(x => x.place.name + ' ' + x.rec.from), ['Adamow 1900', 'Brody 1815', 'Brody 1850'], 'by place, then type, then first year');
+  assert.strictEqual(g.reduce((n, x) => n + x.items.length, 0), m.records.length, 'every record set is in exactly one group');
+  assert.deepStrictEqual(core.search(m, 'alpha').records.map(x => x.place.id + x.rec.i), ['a1', 'b2', 'b1']);
+  assert.strictEqual(core.search(m, 'FOND 9').records.length, 1);
+  assert.strictEqual(core.search(m, 'register b').records.length, 1);
+  assert.strictEqual(core.search(m, 'examplesearch').records.length, 2);
+  assert.strictEqual(core.search(m, 'brody').records.length, 0, 'a place name finds the place, not each of its records');
+  assert.deepStrictEqual(core.search(m, '1850').records, []);
+  // every kind of event counts toward gaps, emigration included
+  assert.strictEqual(m.places[0].gaps, 1);
+  assert.ok(m.personById.p.events.find(e => e.type === 'emigration').gap && !m.personById.p.events.find(e => e.type === 'birth').gap);
+});
 console.log(n + ' checks passed (' + path.basename(file) + ': ' + M.places.length + ' places, ' + M.people.length + ' people)');

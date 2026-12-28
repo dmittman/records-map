@@ -125,6 +125,12 @@
 .rm .rm-link{border:0;background:none;padding:2px 0;min-height:0;color:var(--rm-link);text-decoration:underline;text-align:left;font-weight:600}
 .rm .rm-link:hover{background:none;color:var(--rm-ink)}
 .rm .rm-link.rm-on{background:var(--rm-person);color:#fff;padding:2px 6px;text-decoration:none}
+.rm-recgroups{max-height:30em;overflow-y:auto;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--rm-line)}
+.rm-recgroups ul.rm-hits{max-height:none;overflow:visible;border-bottom:0}
+.rm-recg{position:sticky;top:0;z-index:1;background:var(--rm-paper);font-weight:600;font-size:15.5px;padding:8px 2px 4px;border-bottom:1px solid var(--rm-line);overflow-wrap:anywhere}
+.rm-recg .rm-meta{font-weight:400;white-space:nowrap}
+.rm .rm-rec{font-size:15px;overflow-wrap:anywhere}
+.rm .rm-rec b{font-variant:small-caps;letter-spacing:.03em}
 .rm ul.rm-people{max-height:9.5em;overflow-y:auto;border:1px solid var(--rm-line);background:rgba(255,250,235,.5);padding:4px 10px;-webkit-overflow-scrolling:touch}
 .rm ul.rm-people.rm-tall{max-height:15em}
 .rm ul.rm-people li{padding:4px 0;border-bottom:1px dotted var(--rm-line)}

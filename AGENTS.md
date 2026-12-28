@@ -28,7 +28,7 @@ You have been asked to write or update a Records Map data file, or to deploy the
 
 2. For each place, give `id`, `name`, `lat`, `lon`, and what you know of `alt_names`, `modern_name`, `jurisdictions`, `notes`, `records`.
 3. For each record series, give `type` and `access`, and what you know of `from`, `to`, `community`, `repository`, `reference`, `site`, `urls`, `index_urls`, `notes`, `verified`.
-4. Add `people` only when asked to. Each event's `place` must be the `id` of a place in the file. When an event's place is unknown, or known only as a country or region, leave `place` out and put what is known in `place_name`; do not guess a town. A person with no placed event is listed under "No place yet."
+4. Add `people` only when asked to. Each event's `place` must be the `id` of a place in the file. When an event's place is unknown, or known only as a country or region, leave `place` out and put what is known in `place_name`; do not guess a town. A person with no placed event is valid: the search box finds them, and they are not on the map.
    A place where people lived and no records have been looked for is entered with `"records": []`. That is the point of the tool: it shows the gap.
 5. Run the validator. Fix every `ERROR`. Read every `WARN` and fix it or tell the user why it stands. Run it once more with `--unknown` and correct any misspelled field names it lists.
 6. Run `node tests/sanity.cjs DATAFILE` if Node is available.
@@ -70,7 +70,7 @@ Ask the user before publishing anything. Then:
 
    Use `data-heading-level="1"` on the `div` only if the map's title is the page's main heading.
 3. For a page with no site, use `OUTDIR/records-map.single.html`: it holds everything.
-4. Check the result: the page returns 200; the browser console has no errors; the number of dots on the map equals the number of places; selecting a place shows its timeline and its records; if the file has people, searching a person's name finds them, and the **Gaps** button lists places.
+4. Check the result: the page returns 200; the browser console has no errors; the number of dots on the map equals the number of places; selecting a place shows its timeline and its records; if the file has people, searching a person's name finds them, and the **Gaps** button lists places; "The records" lists every record set under its archive or website, and selecting one opens its place with that record alone in the list.
 5. When only the data has changed, replace `records-map.json` alone, after validating it.
 
 ## Changing the tool
