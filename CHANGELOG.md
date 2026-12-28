@@ -8,6 +8,7 @@ First version as a standalone tool, made from the single-page draft of 27 Dec 20
 
 ### Added
 
+- Gaps is one switch (no separate "List of gaps" and "Turn off" buttons). It keeps the current selection, combines with a chosen person, search, or year, and rings gap places in red by the number of uncovered events.
 - One JSON data file drives the page: `site`, `places` with their `records`, and optional `people` with their `events`. Documented in `docs/data-dictionary.md` and `schema/records-map.schema.json`.
 - `scripts/validate.py`, `scripts/build.py`, and `scripts/convert_draft.py` (from the draft's `records-data.json`).
 - Two builds: a loader (`records-map.js`, `records-map.css`, and a data file named in a `data-records-map` attribute) for adding the map to a website, and one self-contained HTML file.

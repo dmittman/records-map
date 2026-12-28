@@ -24,7 +24,6 @@
 .rm-chip{margin:0 4px 8px}
 .rm-chip[hidden]{display:none}
 .rm-strip{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 6px;padding:6px 10px;border:1px solid var(--rm-person);border-left-width:5px;background:rgba(255,250,235,.7);font-size:15px}
-.rm-strip-gaps{border-color:var(--rm-red)}
 .rm-strip span{flex:1 1 240px}
 .rm-mapbox{position:relative;border:1px solid var(--rm-ink);outline:1px solid var(--rm-line);outline-offset:4px;margin:6px 4px 12px;background:var(--rm-sea);touch-action:none;overflow:hidden}
 .rm-map{display:block;width:100%;height:min(62vh,560px);cursor:grab;user-select:none;-webkit-user-select:none}
@@ -54,6 +53,7 @@
 .rm-pl.rm-norec .rm-dot{fill:var(--rm-paper);stroke:var(--rm-person);stroke-width:2;stroke-dasharray:3 2}
 .rm-pl text.rm-hid{display:none}
 .rm-pl:hover text.rm-hid,.rm-pl:focus text.rm-hid{display:inline}
+.rm-pl .rm-gapring{fill:none;stroke:var(--rm-red);opacity:.75}
 .rm-pl.rm-dim{opacity:.3}
 .rm-pl.rm-dim:hover,.rm-pl.rm-dim:focus{opacity:.8}
 .rm-town rect{fill:none;stroke:#6b5237;stroke-width:1}
