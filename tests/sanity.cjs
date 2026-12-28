@@ -128,7 +128,7 @@ if (isSample) {
     assert.strictEqual(M.personById['chana-zilberfaden'].events[3].placeName, 'New York City, NY');
     assert.strictEqual(M.types.get('school'), 'School records');
     assert.strictEqual(core.yearsText(M.placeById.tarnow.records[5], M.str), 'published 1954');
-    assert.strictEqual(core.bestAccess(M.placeById.tarnow, 1855), 'lost');
+    assert.strictEqual(core.bestAccess(M.placeById.tarnow, 1855), 'index'); // births are lost, but marriages are indexed
     assert.strictEqual(core.bestAccess(M.placeById.tarnow, 1870), 'indexed_scans');
   });
 }

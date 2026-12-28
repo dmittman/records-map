@@ -1,0 +1,141 @@
+# Records Map
+
+A map and timeline of records availability, for family-history research.
+
+You list the places you research and, for each, the records that exist: which years, and how they can be read (indexed with page images, page images only, index only, in an archive, lost, …). The tool draws a historical-style map with a dot for each place, a color-coded timeline for each place, and a list that says where and how to read each record. Optionally you list people and their events; choosing a person shows their places on the map and marks their birth, marriage, death, and other dates on the timelines, so you can see at a glance whether a register survives for the year you need.
+
+Everything is driven by **one JSON data file**. There are no dependencies, no build tools beyond two Python scripts, no CDN, and no trackers. The result is static files that work on any web host, or one self-contained HTML file that works straight from a folder.
+
+## Quick start
+
+You need Python 3 (standard library only).
+
+```sh
+python3 scripts/validate.py sample/records-map.sample.json
+python3 scripts/build.py sample/records-map.sample.json
+```
+
+Then open `dist/records-map.single.html` in a browser. That is the sample: real towns, invented families, illustrative records.
+
+To see the other build, which loads its data from a separate file, it must come from a web server:
+
+```sh
+python3 -m http.server 8000 --directory dist
+```
+
+and open `http://localhost:8000/`.
+
+## Using the page
+
+- **Map.** Drag to move. Pinch, scroll, or use **+** and **−** to zoom; **◎** shows everything again. Select a dot to see the place. The dot's color is the best access among that place's records. From the keyboard: Tab to the map or to a place, arrow keys to move, **+** and **−** to zoom, Enter to select.
+- **Search.** Type part of a place's name (any of its names), a surname, a person's name, or a four-digit year. A year shows the places with a record that covers it, and draws a red line on the timelines.
+- **Timeline.** One row per type of record, colored by access. Select a bar to show only that record in the list below; select a row's name to show only that type. **Clear filter** brings the whole list back.
+- **People.** Choosing a person rings their places on the map, dims the others, and draws labeled lines for their dated events on the timelines (solid for events at that place, dashed for events elsewhere). **Clear person** removes them. Each place lists the people tied to it.
+- **Legend.** One set of colors is used everywhere on the page: the map, the timelines, the place details, and the list of records.
+
+## Write your own data file
+
+1. Copy `sample/records-map.sample.json` and replace its contents with your own. Any name will do; `my-records.json` is used below.
+2. Follow `docs/data-dictionary.md`, which describes every field. The smallest valid file is:
+
+   ```json
+   {
+     "schema_version": "1.0",
+     "places": [
+       {
+         "id": "brody", "name": "Brody", "lat": 50.08, "lon": 25.15,
+         "records": [
+           { "type": "births", "from": 1815, "to": 1861, "access": "index" }
+         ]
+       }
+     ]
+   }
+   ```
+
+3. Check it, and fix what it reports. Each message names the place and the record:
+
+   ```sh
+   python3 scripts/validate.py my-records.json
+   ```
+
+   Add `--unknown` to list fields the tool does not know, which catches misspelled field names; `--strict` to treat warnings as errors.
+4. Build it:
+
+   ```sh
+   python3 scripts/build.py my-records.json
+   ```
+
+The data file is published as it is, so put in it only what you would put on a public page. See the note on privacy in the data dictionary before adding people.
+
+If your editor understands JSON Schema, point it at `schema/records-map.schema.json` (the sample does this with its `$schema` line) and it will check the file as you type.
+
+## What the build makes
+
+`python3 scripts/build.py DATAFILE [--out DIR]` validates the file and writes to `dist/` (or `DIR`):
+
+| File | What it is |
+|---|---|
+| `records-map.js` | The script, with the basemap inside it |
+| `records-map.css` | The styles. Every rule is scoped to the map's container, so it does not disturb the rest of a page |
+| `records-map.json` | Your data, minified |
+| `index.html` | A plain page that loads the three files above. Needs a web server |
+| `records-map.single.html` | Everything in one file. Works when opened from a folder, sent by email, or uploaded anywhere |
+
+## Add it to a website
+
+Copy `records-map.js`, `records-map.css`, and `records-map.json` into your site, and put this where the map should appear:
+
+```html
+<link rel="stylesheet" href="/records-map/records-map.css">
+<div data-records-map="/records-map/records-map.json"></div>
+<script src="/records-map/records-map.js" defer></script>
+```
+
+That is all. The script fills every element that has a `data-records-map` attribute with the data file named in it.
+
+- **Updating the data** means replacing `records-map.json`. The script and styles change only when the tool does. You may also keep your data file in your site's own repository and point `data-records-map` at it directly, without building, as long as it passes the validator.
+- **Headings.** The map's title is an `<h2>`, with `<h3>` and `<h4>` below it. If the map is the whole page, add `data-heading-level="1"`. If your page has its own heading for the map, leave `site.title` out of the data.
+- **Width.** The map fills its container, up to 1100 pixels. It is laid out for phones from 380 pixels wide.
+- **Site generators** (Jekyll, Hugo, Eleventy, Astro, …): put the three files with your static assets, and the three lines above in a page or a layout.
+- **Content Security Policy.** The loader build uses no inline script or style elements; it sets some inline `style` attributes (the colors), so a strict policy needs `style-src-attr 'unsafe-inline'`.
+- **Another basemap.** Add `data-basemap="/path/to/basemap.json"` to use your own outlines in the format of `src/basemap.json` (`countries`, `rivers`, `lakes`, as lists of `[lon, lat]` points), or `data-basemap="none"` for no outlines.
+- **From your own script.** `RecordsMap.init(element)` fills one element and returns a promise for an object with `selectPlace(id)`, `selectPerson(id)`, and `clear()`.
+
+## Check the tool itself
+
+```sh
+node --check src/records-map.js
+node tests/sanity.cjs                 # the search, filter, and timeline functions, on the sample
+node tests/sanity.cjs my-records.json # the same, on your data
+```
+
+Node is needed only for these checks, not to build or use the tool.
+
+## What is in this folder
+
+| Path | What |
+|---|---|
+| `src/` | The script, the styles, the page template, and the basemap |
+| `schema/records-map.schema.json` | JSON Schema for the data file |
+| `docs/data-dictionary.md` | Every field, and every rule the validator checks |
+| `sample/records-map.sample.json` | Sample data: real towns, invented families |
+| `scripts/validate.py` | Checks a data file |
+| `scripts/build.py` | Builds `dist/` from a data file |
+| `scripts/convert_draft.py` | Converts the format of the first draft (`records-data.json`) to schema 1.0 |
+| `tests/sanity.cjs` | Headless checks |
+| `AGENTS.md` | Instructions for an AI agent asked to write a data file or deploy the map |
+| `dist/`, `local/` | Build output and private working files; not committed |
+
+## Limits
+
+- The basemap covers Central and Eastern Europe (longitude 5 to 38 east, latitude 40.5 to 58.5 north). Places outside it are drawn on empty water; supply another basemap for other regions.
+- The access categories are fixed at seven; their labels and colors can be changed.
+- While the pointer is over the map, scrolling zooms the map instead of moving the page.
+
+## Credits
+
+Map outlines (coastlines, rivers, lakes, and today's borders) are from [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain, cut to the region and simplified.
+
+## License
+
+**To be chosen.** No license has been granted yet: the owner will choose one before this repository is made public. Until then, all rights are reserved, except for the Natural Earth data in `src/basemap.json`, which is public domain.

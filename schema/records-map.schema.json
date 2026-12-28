@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "records-map.schema.json",
+  "title": "Records Map data file",
+  "description": "Schema version 1.0. The data dictionary (docs/data-dictionary.md) explains every field. Fields that are not listed here are allowed and ignored. scripts/validate.py checks the same rules, plus the cross-references a schema cannot express (unique ids, event places that exist, real calendar dates).",
+  "type": "object",
+  "required": ["schema_version", "places"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "schema_version": {"type": "string", "pattern": "^1\\.[0-9]+$", "description": "\"1.0\". The page reads any 1.x file."},
+    "site": {"$ref": "#/$defs/site"},
+    "places": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/place"}},
+    "people": {"type": "array", "items": {"$ref": "#/$defs/person"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"},
+    "year": {"type": "integer", "minimum": 1000, "maximum": 2100},
+    "lat": {"type": "number", "minimum": -85, "maximum": 85},
+    "lon": {"type": "number", "minimum": -180, "maximum": 180},
+    "url": {"type": "string", "minLength": 1, "pattern": "^(https?://|mailto:|(?![A-Za-z][A-Za-z0-9+.-]*:)(?!//))\\S+$"},
+    "link": {
+      "anyOf": [
+        {"$ref": "#/$defs/url"},
+        {"type": "object", "required": ["url"], "properties": {"url": {"$ref": "#/$defs/url"}, "label": {"type": "string"}}}
+      ]
+    },
+    "access": {"enum": ["indexed_scans", "scans", "index", "offline", "unknown", "none", "lost"]},
+    "point_label": {
+      "type": "object",
+      "required": ["name", "lat", "lon"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "lat": {"$ref": "#/$defs/lat"},
+        "lon": {"$ref": "#/$defs/lon"},
+        "span": {"type": "number", "exclusiveMinimum": 0, "description": "Regions only: the width the lettering should cover, in degrees of longitude."}
+      }
+    },
+    "type_label": {
+      "anyOf": [
+        {"type": "string"},
+        {"type": "object", "required": ["label"], "properties": {"label": {"type": "string", "minLength": 1}, "abbr": {"type": "string"}}}
+      ]
+    },
+    "site": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string"},
+        "subtitle": {"type": "string"},
+        "intro": {"type": "string"},
+        "footnote": {"type": "string"},
+        "language": {"type": "string", "description": "A language tag for the built page, such as \"en\"."},
+        "map": {
+          "type": "object",
+          "properties": {
+            "bounds": {
+              "type": "object",
+              "required": ["west", "south", "east", "north"],
+              "properties": {"west": {"$ref": "#/$defs/lon"}, "south": {"$ref": "#/$defs/lat"}, "east": {"$ref": "#/$defs/lon"}, "north": {"$ref": "#/$defs/lat"}}
+            },
+            "show_modern_borders": {"type": "boolean"},
+            "labels": {
+              "type": "object",
+              "properties": {
+                "regions": {"type": "array", "items": {"$ref": "#/$defs/point_label"}},
+                "seas": {"type": "array", "items": {"$ref": "#/$defs/point_label"}},
+                "towns": {"type": "array", "items": {"$ref": "#/$defs/point_label"}}
+              }
+            }
+          }
+        },
+        "access_categories": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/access"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "label": {"type": "string"},
+              "description": {"type": "string"},
+              "color": {"type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"}
+            }
+          }
+        },
+        "record_types": {"type": "object", "propertyNames": {"$ref": "#/$defs/id"}, "additionalProperties": {"$ref": "#/$defs/type_label"}},
+        "event_types": {"type": "object", "propertyNames": {"$ref": "#/$defs/id"}, "additionalProperties": {"$ref": "#/$defs/type_label"}},
+        "strings": {"type": "object", "description": "Replacements for the page's own wording; see the data dictionary."}
+      }
+    },
+    "place": {
+      "type": "object",
+      "required": ["id", "name", "lat", "lon"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"type": "string", "minLength": 1},
+        "alt_names": {"type": "array", "items": {"type": "string"}},
+        "modern_name": {"type": "string"},
+        "lat": {"$ref": "#/$defs/lat"},
+        "lon": {"$ref": "#/$defs/lon"},
+        "jurisdictions": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {"type": "string"},
+              {"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "minLength": 1}, "from": {"$ref": "#/$defs/year"}, "to": {"$ref": "#/$defs/year"}}}
+            ]
+          }
+        },
+        "families": {"type": "array", "items": {"type": "string"}},
+        "notes": {"type": "string"},
+        "links": {"type": "array", "items": {"$ref": "#/$defs/link"}},
+        "records": {"type": "array", "items": {"$ref": "#/$defs/record"}}
+      }
+    },
+    "record": {
+      "type": "object",
+      "required": ["type", "access"],
+      "properties": {
+        "id": {"type": "string"},
+        "type": {"$ref": "#/$defs/id", "description": "Built in: births, marriages, deaths, census, residents, directories, land, cemetery, court, military, immigration, holocaust, memorial_book, other. Others may be defined in site.record_types."},
+        "title": {"type": "string"},
+        "community": {"type": "string"},
+        "from": {"$ref": "#/$defs/year"},
+        "to": {"$ref": "#/$defs/year"},
+        "approximate": {"type": "boolean"},
+        "published": {"$ref": "#/$defs/year"},
+        "access": {"$ref": "#/$defs/access"},
+        "repository": {"type": "string"},
+        "reference": {"type": "string"},
+        "site": {"type": "string"},
+        "url": {"$ref": "#/$defs/url"},
+        "urls": {"type": "array", "items": {"$ref": "#/$defs/link"}},
+        "index_url": {"$ref": "#/$defs/url"},
+        "index_urls": {"type": "array", "items": {"$ref": "#/$defs/link"}},
+        "notes": {"type": "string"},
+        "verified": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+      }
+    },
+    "person": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"type": "string", "minLength": 1},
+        "alt_names": {"type": "array", "items": {"type": "string"}},
+        "birth_year": {"$ref": "#/$defs/year"},
+        "death_year": {"$ref": "#/$defs/year"},
+        "notes": {"type": "string"},
+        "url": {"$ref": "#/$defs/url"},
+        "events": {"type": "array", "items": {"$ref": "#/$defs/event"}}
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {"$ref": "#/$defs/id", "description": "Built in: birth, baptism, marriage, divorce, death, burial, residence, census, emigration, immigration, other. Others may be defined in site.event_types."},
+        "date": {"type": "string", "pattern": "^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$"},
+        "year": {"$ref": "#/$defs/year"},
+        "approximate": {"type": "boolean"},
+        "place": {"$ref": "#/$defs/id", "description": "The id of a place in this file."},
+        "place_name": {"type": "string", "description": "For an event at a place that is not in this file."},
+        "notes": {"type": "string"},
+        "url": {"$ref": "#/$defs/url"}
+      }
+    }
+  }
+}

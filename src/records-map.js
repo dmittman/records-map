@@ -553,9 +553,13 @@ function mount(container, raw, basemap) {
       });
     });
     if (T.yearX != null) s += '<line class="rm-yr" x1="' + f(T.yearX) + '" x2="' + f(T.yearX) + '" y1="' + (T.top - 2) + '" y2="' + T.bottom + '"><title>' + st.year + '</title></line>';
+    // every line first, then the labels, so that no line crosses a label
+    T.marks.forEach(function (m) {
+      s += '<g class="rm-ev rm-evline' + (m.here ? '' : ' rm-away') + '"><line x1="' + f(m.x) + '" x2="' + f(m.x) + '" y1="' + (m.row * 16 + 15) + '" y2="' + T.bottom + '"/></g>';
+    });
     T.marks.forEach(function (m) {
       var ly = m.row * 16 + 12;
-      s += '<g class="rm-ev' + (m.here ? '' : ' rm-away') + '"><title>' + esc(m.title) + '</title><line x1="' + f(m.x) + '" x2="' + f(m.x) + '" y1="' + (ly + 3) + '" y2="' + T.bottom + '"/>' +
+      s += '<g class="rm-ev rm-evlab' + (m.here ? '' : ' rm-away') + '"><title>' + esc(m.title) + '</title>' +
         '<rect x="' + f(m.lx - m.w / 2) + '" y="' + (ly - 11) + '" width="' + f(m.w) + '" height="14" rx="2"/><text x="' + f(m.lx) + '" y="' + ly + '">' + esc(m.text) + '</text></g>';
     });
     return s + '</svg>';

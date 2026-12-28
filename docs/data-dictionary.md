@@ -1,0 +1,189 @@
+# Data dictionary
+
+Schema version **1.0**. One JSON file drives the whole page. This document says what every field means and what the rules are. The same rules are in `schema/records-map.schema.json` (for editors and other tools) and are checked by `python3 scripts/validate.py DATAFILE`.
+
+A complete example is `sample/records-map.sample.json`.
+
+## General rules
+
+- The file is UTF-8 JSON. Names are written as they should appear, with their own letters (`Przemyśl`, `Iași`).
+- **Required** fields are marked. Everything else may be left out. Leave a field out instead of giving it an empty value.
+- **Unknown fields are ignored**, so you may keep your own fields (a private note, the name of a source file) beside the documented ones. `scripts/validate.py --unknown` lists them, which catches misspelled field names.
+- All text is shown as plain text. HTML in a text field is shown as written, not interpreted.
+- A **year** is a whole number from 1000 to 2100 (`1874`, not `"1874"`).
+- An **id** is lower-case letters, digits, `_`, and `-`, starting with a letter or digit (`lviv`, `mendel-tannenwald`). Ids are never shown; they tie things together and must not change once other entries point to them.
+- A **web address** starts with `http://` or `https://`, or is a relative address on the same site. Anything else (`javascript:`, for example) is refused by the validator and is never made into a link by the page.
+- A **link** is either a web address or an object `{"label": "Catalog", "url": "https://…"}`.
+
+## Top level
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `schema_version` | text | yes | `"1.0"`. The page reads any `1.x` file. |
+| `site` | object | no | Titles, the map's starting view and lettering, and the wording and colors of the legend. |
+| `places` | list of places | yes | At least one. |
+| `people` | list of people | no | Leave it out and the page has no people features: the search box searches places and years only. |
+| `$schema` | text | no | A path to the schema, for editors that check JSON as you type. |
+
+## `site`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `title` | text | The heading, and the built page's title. |
+| `subtitle` | text | A line under the heading. |
+| `intro` | text | A paragraph above the search box. |
+| `footnote` | text | A paragraph at the foot. The credit for the map outlines is added after it. |
+| `language` | text | Language tag of the built page (`"en"`). |
+| `map` | object | See below. |
+| `access_categories` | object | New wording or colors for the legend. See below. |
+| `record_types` | object | More record types, or new labels for the built-in ones. See below. |
+| `event_types` | object | More event types for people, or new labels for the built-in ones. See below. |
+| `strings` | object | Replacements for the page's own wording (button names, headings), for translation. The keys are listed in `STR` near the top of `src/records-map.js`; a key that is not in that list is ignored. |
+
+### `site.map`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `bounds` | object | The area the map shows at first and after **All places**: four numbers, `west`, `south`, `east`, `north`, in decimal degrees. Left out, the map fits all the places. |
+| `show_modern_borders` | true/false | Whether **Today's borders** starts switched on. Default `false`. |
+| `labels.regions` | list | Lettering for provinces or countries: `name`, `lat`, `lon` (the middle of the lettering), and `span`, the width it should cover in degrees of longitude (default 1.5). |
+| `labels.seas` | list | Lettering for seas: `name`, `lat`, `lon`. |
+| `labels.towns` | list | Reference towns that are drawn small, for orientation, where there is room: `name`, `lat`, `lon`. A town with the same name as one of your places is not drawn twice. |
+
+The basemap that ships with the tool (`src/basemap.json`, from Natural Earth) covers Central and Eastern Europe: longitude 5 to 38 east, latitude 40.5 to 58.5 north. A place outside it is still drawn, on empty water, and the validator warns.
+
+### `site.access_categories`
+
+Every record belongs to one of seven access categories. The seven keys are fixed; their labels, descriptions, and colors can be changed. The order below is the order of the legend, and also the ranking used to color a place's dot: the dot takes the color of the most accessible category among its dated records.
+
+| Key | Default label | Default color |
+|---|---|---|
+| `indexed_scans` | Indexed, with page images | `#2f6b4f` |
+| `scans` | Page images only | `#c28a1e` |
+| `index` | Index only | `#3d6f8e` |
+| `offline` | In an archive, not online | `#9a8468` |
+| `unknown` | Not yet determined | `#b9ad95` |
+| `none` | Searched, nothing found | `#d9cdb0` |
+| `lost` | Lost or destroyed | `#8c2f1f` |
+
+To change one, give any of `label`, `description` (shown when the pointer rests on the legend), and `color` (a hex color, `#rgb` or `#rrggbb`):
+
+```json
+"access_categories": { "scans": { "label": "Scans, no index", "color": "#b5651d" } }
+```
+
+One color per category is used everywhere: the map's dots, the timeline's bars, and the left edge and swatch of each record in the list. `none` and `lost` are also drawn with a dashed outline, so they do not depend on color alone.
+
+### `site.record_types` and `site.event_types`
+
+Built-in record types, in the order of their rows on the timeline: `births`, `marriages`, `deaths`, `census`, `residents`, `directories`, `land`, `cemetery`, `court`, `military`, `immigration`, `holocaust`, `memorial_book`, `other`.
+
+Built-in event types: `birth` (b.), `baptism` (bap.), `marriage` (m.), `divorce` (div.), `death` (d.), `burial` (bur.), `residence` (res.), `census` (cen.), `emigration` (em.), `immigration` (imm.), `other` (ev.).
+
+To add a type or rename one, map its key to a label; an event type may also have `abbr`, the short form drawn on the timeline:
+
+```json
+"record_types": { "school": "School records" },
+"event_types": { "naturalization": { "label": "Naturalization", "abbr": "nat." } }
+```
+
+A type that is used but not defined still works: it gets a label made from its key, and the validator warns.
+
+## A place
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | id | yes | Unique among places. |
+| `name` | text | yes | The name shown on the map; usually the name used in the records. |
+| `alt_names` | list of text | no | Other and historical names. All are searched. |
+| `modern_name` | text | no | Today's name, with its country (`"Lviv, Ukraine"`). |
+| `lat`, `lon` | number | yes | Decimal degrees; north and east are positive. Latitude from -85 to 85. |
+| `jurisdictions` | list | no | The states or provinces the place belonged to, oldest first. Each is an object with `name` (required) and optional `from` and `to` years, or plain text when the dates do not fit that form. Shown as "Galicia, Austria (1772–1918); Poland (from 1918)". |
+| `families` | list of text | no | Surnames tied to the place. Shown, and searched. |
+| `notes` | text | no | A paragraph about the place and its records. |
+| `links` | list of links | no | Pages about the place. |
+| `records` | list of records | no | See below. A place with none is drawn with an empty dot. |
+
+## A record
+
+One entry is one series of records for one stretch of years with one kind of access. When a register is indexed for some years and only scanned for others, write two entries.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `type` | id | yes | A record type (above). Records of one type share a row on the timeline. |
+| `access` | text | yes | One of the seven access categories. |
+| `from` | year | no | The first year covered. |
+| `to` | year | no | The last year covered. Left out, the record covers the one year in `from`. Must not be earlier than `from`. |
+| `approximate` | true/false | no | The years are approximate; shown as "about 1790–1880". |
+| `published` | year | no | For a book or other publication, the year it appeared, in place of `from` and `to`. |
+| `title` | text | no | What to call the entry. Left out, it is named from its type and community: "Births (Jewish)". |
+| `community` | text | no | The faith or community that kept the register (`"Jewish"`, `"Roman Catholic"`). |
+| `repository` | text | no | The archive or office that holds the original. |
+| `reference` | text | no | The call number there: fonds, series, volume, film. |
+| `site` | text | no | The name of the website where it is read. |
+| `urls` | list of links | no | Where to read it. `url` (one address) is accepted too. |
+| `index_urls` | list of links | no | Where the name index is, when it is somewhere else. `index_url` is accepted too. |
+| `notes` | text | no | How to use it, and what to watch for. |
+| `verified` | date | no | The day this entry was last checked, as `YYYY-MM-DD`. |
+| `id` | text | no | Your own identifier; unique within the place if given. |
+
+A record with `from` is drawn on the timeline. A record without it (undated, or with only `published`) is listed below the timeline but not drawn.
+
+## A person
+
+People are optional. They add three things to the page: people can be searched; choosing a person rings their places on the map and dims the rest, and draws their dated events as labeled lines across the timelines; and each place lists the people tied to it.
+
+**Privacy: the data file is published as it is.** Put in it only what you would put on a public page. Leave out living people, or get their consent.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | id | yes | Unique among people. |
+| `name` | text | yes | The name shown. |
+| `alt_names` | list of text | no | Other names (a married name, another spelling). All are searched. |
+| `birth_year`, `death_year` | year | no | Shown after the name. Left out, they are taken from the person's `birth` and `death` events. |
+| `notes` | text | no | A line or two about the person. |
+| `url` | web address | no | A page about the person. |
+| `events` | list of events | no | See below. |
+
+### An event
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `type` | id | yes | An event type (above). |
+| `date` | text | no | `"1874"`, `"1874-05"`, or `"1874-05-12"`. `year` (a number) is accepted in its place. An event with neither ties the person to the place but draws no line. |
+| `approximate` | true/false | no | Shown as "about 1851", and "b. c. 1851" on the timeline. |
+| `place` | id | no | The `id` of a place in this file. This is what ties a person to a place. |
+| `place_name` | text | no | For an event somewhere that is not on the map (`"New York City, NY"`). |
+| `notes` | text | no | A remark. |
+| `url` | web address | no | A page for the event or its record. |
+
+On a place's timeline, an event that happened at that place is a solid line with a filled label; an event that happened elsewhere is a dashed line with an outlined label, because it still tells you which years to look at.
+
+## What the validator checks
+
+Errors (the file is not built):
+
+- the file is not JSON, or its top level is not an object;
+- `schema_version` is missing or is not `1.x`;
+- `places` is missing or empty;
+- a required field is missing, or a field has the wrong type;
+- an `id` is malformed or used twice (places, people, and a place's record ids);
+- `lat` or `lon` is out of range;
+- a year is not a whole number from 1000 to 2100; `to` is earlier than `from`; `death_year` is earlier than `birth_year`;
+- `access` is not one of the seven categories; a key in `site.access_categories` is not one of them; a color is not a hex color;
+- a date is not `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`, or is not a real date; `verified` is not a full real date;
+- a web address has a scheme other than `http`, `https`, or `mailto`;
+- an event's `place` is not the id of a place in the file.
+
+Warnings (the file is built; `--strict` turns them into errors):
+
+- a place is outside the basemap, which often means `lat` and `lon` are swapped;
+- a record or event type is neither built in nor defined in `site`;
+- a record has `to` without `from`;
+- a place has no `records` field;
+- an event has no date, or is dated before the person's `birth_year`;
+- a person has no event at any place in the file.
+
+## Changes to the schema
+
+A file says which version it was written for in `schema_version`. A change that old files survive (a new optional field) raises the second number; the page keeps reading every `1.x` file. A change that would break old files raises the first number, and comes with a converter. See `CHANGELOG.md`.
