@@ -308,4 +308,81 @@ test('the shipped basemap: extent, size, and nothing drawn outside it', () => {
   // every place in the data file under test sits inside it
   M.places.forEach(p => { if (!inside([p.lon, p.lat])) console.log('    note: ' + p.name + ' is outside the basemap'); });
 });
+test('security: links are read the way a browser reads them', () => {
+  const base = 'https://site.example/map/index.html';
+  for (const u of ['java\tscript:alert(1)', 'java\nscript:alert(1)', 'java\rscript:alert(1)', '\u0001javascript:alert(1)', ' \u0000JaVaScRiPt:alert(1)',
+    'javascript:alert(1)', 'data:text/html,x', 'vbscript:x', 'blob:https://site.example/x', 'file:///etc/passwd',
+    '\\\\evil.example/x', '/\\evil.example/y', '\\/evil.example/y', '//evil.example/z', '/\t/evil.example/q', '', null, undefined, 7, {}])
+    assert.strictEqual(core.safeUrl(u, base), '', JSON.stringify(u));
+  assert.strictEqual(core.safeUrl('https://ok.example/a?b=c#d', base), 'https://ok.example/a?b=c#d');
+  assert.strictEqual(core.safeUrl('HTTP://ok.example/', base), 'http://ok.example/');
+  assert.strictEqual(core.safeUrl('ht\ttps://ok.example/', base), 'https://ok.example/', 'a tab inside is dropped, as a browser drops it, and the result is still https');
+  assert.strictEqual(core.safeUrl('mailto:someone@example.org', base), 'mailto:someone@example.org');
+  assert.strictEqual(core.safeUrl('pages/a.html', base), 'pages/a.html');
+  assert.strictEqual(core.safeUrl('/a/b.html', base), '/a/b.html');
+  assert.strictEqual(core.safeUrl('../x?y=1#z', base), '../x?y=1#z');
+  assert.strictEqual(core.safeUrl('pages/a.html'), 'pages/a.html', 'works with no page to resolve against');
+  // a refused address is never a link; its label, if it has one, is kept as plain text
+  const m = core.normalize({ places: [{ id: 'a', name: 'A', lat: 50, lon: 20, links: ['java\tscript:x', { label: 'CLICKME', url: 'java\tscript:x' }, 'https://ok.example/'],
+    records: [{ type: 'births', access: 'index', url: '\u0001javascript:x', urls: ['/\\evil.example/y'], index_url: 'javascript:x' }] }],
+    people: [{ id: 'p', name: 'P', url: 'java\tscript:x', events: [{ type: 'birth', date: '1900', place: 'a', url: 'java\nscript:x' }] }] });
+  assert.deepStrictEqual(m.places[0].links, [{ url: '', label: 'CLICKME' }, { url: 'https://ok.example/', label: '' }]);
+  assert.deepStrictEqual(m.places[0].records[0].urls, []); assert.deepStrictEqual(m.places[0].records[0].index_urls, []);
+  assert.strictEqual(m.people[0].url, ''); assert.strictEqual(m.people[0].events[0].url, '');
+});
+test('security: names every object answers to are ordinary names here', () => {
+  const names = ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf', 'prototype'];
+  const before = Object.getOwnPropertyNames(Object.prototype).sort().join();
+  const raw = JSON.parse(JSON.stringify({ schema_version: '1.0',
+    site: { strings: { constructor: 'x', toString: 'y', open: 'Open it' }, record_types: { constructor: 'C' }, event_types: { toString: { label: 'T' } },
+      access_categories: { constructor: { label: 'bad', color: '#000' } } },
+    places: names.map((n, i) => ({ id: n, name: n, alt_names: names, families: names, lat: 45 + i, lon: 20, records: names.map(r => ({ type: r, access: r, from: 1800, to: 1900, repository: r, site: r, title: r, reference: r })) })),
+    people: names.map(n => ({ id: n, name: n, events: names.concat(['nowhere']).map(pl => ({ type: n, date: '1850', place: pl })) })) })
+    .replace('"schema_version"', '"__proto__":{"polluted":1},"schema_version"'));
+  const m = core.normalize(raw);
+  assert.strictEqual(m.places.length, names.length); assert.strictEqual(m.people.length, names.length);
+  m.places.forEach(p => p.records.forEach(r => assert.strictEqual(r.access, 'unknown', 'an unknown category is never taken for a real one')));
+  m.places.forEach(p => { assert.strictEqual(p.gaps, p.events.length, 'and so never counts as an online record'); assert.strictEqual(m.placeById[p.id], p); });
+  m.people.forEach(p => { assert.strictEqual(m.personById[p.id], p); assert.strictEqual(p.places.length, names.length); });
+  assert.strictEqual(m.placeById.nowhere, undefined); assert.strictEqual(m.placeById.hasOwnProperty, m.places[3]);
+  const g = core.recordGroups(m);
+  assert.deepStrictEqual(g.map(x => x.name).sort(), names.slice().sort());
+  g.forEach(x => { assert.strictEqual(x.items.length, names.length); assert.strictEqual(x.places, names.length); });
+  assert.strictEqual(core.search(m, 'constructor').records.length, names.length);
+  m.places.forEach(p => assert.ok(core.timelineLayout(p, m, { W: 800, ticks: p.events.map(k => ({ t: k.t, gap: k.gap, label: 'x' })) })));
+  assert.strictEqual(m.str.open, 'Open it'); assert.strictEqual(typeof m.str.toString, 'undefined');
+  assert.strictEqual(m.access.constructor, undefined);
+  assert.strictEqual(core.normalize({ places: [{ id: 'a', name: 'A', lat: 1, lon: 1 }], people: [{ id: 'p', name: 'P', events: [{ type: 'birth', date: '1900', place: 'constructor' }, { type: 'birth', date: '1900', place: '__proto__' }] }] }).people[0].places.length, 0);
+  assert.strictEqual(({}).polluted, undefined);
+  assert.strictEqual(Object.getOwnPropertyNames(Object.prototype).sort().join(), before, 'Object.prototype is untouched');
+});
+test('security: absurd years cannot freeze the page', () => {
+  for (const v of [1e9, 1e300, 2 ** 53, -5, 3001, Infinity, NaN, '99999', '1e9', {}, [], true]) assert.strictEqual(core.toYear(v), null, String(v));
+  assert.strictEqual(core.toYear(0), 0); assert.strictEqual(core.toYear(3000), 3000); assert.strictEqual(core.toYear('1874'), 1874); assert.strictEqual(core.toYear(1874.4), 1874);
+  assert.strictEqual(core.parseDate(1e12), null); assert.strictEqual(core.parseDate(2 ** 60), null);
+  const t0 = Date.now();
+  for (const to of [1e6, 1e8, 1e9, 2 ** 53, 1e300]) {
+    const m = core.normalize({ places: [{ id: 'a', name: 'A', lat: 49, lon: 24, records: [{ type: 'births', from: 1000, to, access: 'index' }, { type: 'deaths', from: -1e9, to: 1e9, access: 'index' }] }],
+      people: [{ id: 'p', name: 'P', birth_year: 1e15, events: [{ type: 'birth', year: 1e15, place: 'a' }, { type: 'death', date: 1e15, place: 'a' }] }] });
+    const r = m.places[0].records[0];
+    assert.ok(r.from === 1000 && r.end === 1000, 'an absurd end year is dropped');
+    assert.strictEqual(m.places[0].records[1].from, null);
+    assert.strictEqual(m.people[0].birth_year, null); assert.strictEqual(m.places[0].events.length, 0);
+    const T = core.timelineLayout(m.places[0], m, { W: 1000 });
+    assert.ok(T.ticks.length <= 400 && T.y1 - T.y0 <= 3000);
+  }
+  // the widest span a file can ask for is drawn with a handful of labels
+  const wide = core.normalize({ places: [{ id: 'a', name: 'A', lat: 49, lon: 24, records: [{ type: 'births', from: 0, to: 3000, access: 'index' }] }] });
+  for (const W of [240, 352, 1040, 100000]) assert.ok(core.timelineLayout(wide.places[0], wide, { W }).ticks.length <= 400);
+  assert.ok(Date.now() - t0 < 500);
+});
+test('security: the script writes no inline styles or handlers into its markup', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'records-map.js'), 'utf8');
+  assert.ok(!/style\s*=\s*\\?["']/.test(src), 'no style attribute in generated markup');
+  assert.ok(!/setAttribute\(\s*['"]style/.test(src) && !/cssText/.test(src));
+  assert.ok(!/\son[a-z]+\s*=\s*\\?["']/.test(src), 'no inline event handlers');
+  assert.ok(!/\beval\s*\(|new Function|document\.write|insertAdjacentHTML|outerHTML\s*=/.test(src));
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'records-map.css'), 'utf8');
+  core.ACCESS_ORDER.forEach(a => ['.rm-bg-', '.rm-fill-', '.rm .rm-card.rm-edge-'].forEach(c => assert.ok(css.includes(c + a + '{'), c + a))); // the edge rule must outrank .rm-card's own border
+});
 console.log(n + ' checks passed (' + path.basename(file) + ': ' + M.places.length + ' places, ' + M.people.length + ' people)');

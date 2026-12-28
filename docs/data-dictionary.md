@@ -10,9 +10,9 @@ A complete example is `sample/records-map.sample.json`.
 - **Required** fields are marked. Everything else may be left out. Leave a field out instead of giving it an empty value.
 - **Unknown fields are ignored**, so you may keep your own fields (a private note, the name of a source file) beside the documented ones. `scripts/validate.py --unknown` lists them, which catches misspelled field names.
 - All text is shown as plain text. HTML in a text field is shown as written, not interpreted.
-- A **year** is a whole number from 1000 to 2100 (`1874`, not `"1874"`).
+- A **year** is a whole number from 1000 to 2100 (`1874`, not `"1874"`). The page itself, which may be handed a file that was never validated, ignores any year outside 0 to 3000.
 - An **id** is lower-case letters, digits, `_`, and `-`, starting with a letter or digit (`lviv`, `mendel-tannenwald`). Ids are never shown; they tie things together and must not change once other entries point to them.
-- A **web address** starts with `http://` or `https://`, or is a relative address on the same site. Anything else (`javascript:`, for example) is refused by the validator and is never made into a link by the page.
+- A **web address** starts with `http://` or `https://` (or `mailto:`), or is a relative address on the same site. It has no spaces, tabs, line breaks, control characters, or backslashes. Anything else (`javascript:`, for example, however it is disguised) is refused by the validator and is never made into a link by the page; if such a link has a `label`, the label is shown as plain text.
 - A **link** is either a web address or an object `{"label": "Catalog", "url": "https://…"}`.
 
 ## Top level
@@ -189,7 +189,8 @@ Errors (the file is not built):
 - a year is not a whole number from 1000 to 2100; `to` is earlier than `from`; `death_year` is earlier than `birth_year`;
 - `access` is not one of the seven categories; a key in `site.access_categories` is not one of them; a color is not a hex color;
 - a date is not `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`, or is not a real date; `verified` is not a full real date;
-- a web address has a scheme other than `http`, `https`, or `mailto`;
+- a web address has a scheme other than `http`, `https`, or `mailto`, starts with `//`, or contains a space, tab, line break, control character, or backslash;
+- the file contains `NaN` or `Infinity`, which are not JSON;
 - an event's `place` is not the id of a place in the file;
 - `site.gap_rule` is not `any` or `same_type`.
 

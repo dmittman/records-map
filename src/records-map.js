@@ -95,29 +95,44 @@ function esc(s) {
     return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
   });
 }
-function fmt(s, o) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return o[k] == null ? '' : o[k]; }); }
+// Data chooses many of the keys this script looks things up by (ids, types, repository names), so every such
+// table is an object with no prototype, and fixed tables are tested with own(): a key such as "constructor" or
+// "__proto__" is then just another name.
+var hasOwn = Object.prototype.hasOwnProperty;
+function dict() { return Object.create(null); }
+function own(o, k) { return o != null && (typeof k === 'string' || typeof k === 'number') && hasOwn.call(o, k); }
+function fmt(s, o) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return own(o, k) && o[k] != null ? o[k] : ''; }); }
 function norm(s) {
   return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[\u0142\u0141]/g, 'l').replace(/\u00df/g, 'ss').replace(/[\u00f8\u00d8]/g, 'o').replace(/[\u0111\u0110]/g, 'd')
     .toLowerCase();
 }
-// Only http(s), mailto and relative addresses become links.
-function safeUrl(u) {
-  u = String(u == null ? '' : u).trim();
-  if (!u) return '';
-  if (/^(https?:|mailto:)/i.test(u)) return u;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(u) || u.slice(0, 2) === '//') return '';
-  return u;
+// Which addresses may become links: http, https and mailto, and relative addresses that stay on this site.
+// The address is read the way a browser reads it (control characters and tabs dropped, backslashes as slashes,
+// resolved against the page), so "java\tscript:..." or "/\\other.example" cannot pass as harmless.
+// Returns the address to use, or '' when it must not be a link.
+function safeUrl(u, base) {
+  if (typeof u !== 'string') return '';
+  u = u.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  if (!u || typeof URL !== 'function') return '';
+  var b = base || (root && root.document && root.document.baseURI) || 'https://records-map.invalid/', p, bb;
+  try { p = new URL(u, b); bb = new URL(b); } catch (err) { return ''; }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return p.protocol === 'http:' || p.protocol === 'https:' || p.protocol === 'mailto:' ? p.href : '';
+  return p.protocol === bb.protocol && p.host === bb.host && u.indexOf('\\') < 0 ? u : '';
 }
 function isColor(c) { return typeof c === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c.trim()); }
+// A year is a number from 0 to 3000; anything else is treated as not given, so that a careless or hostile
+// file cannot ask for a timeline a million years long.
+var YEAR_LO = 0, YEAR_HI = 3000;
 function toYear(v) {
-  if (typeof v === 'number' && isFinite(v)) return Math.round(v);
-  if (typeof v === 'string' && /^\s*\d{3,4}\s*$/.test(v)) return +v;
-  return null;
+  if (typeof v === 'string' && /^\s*\d{3,4}\s*$/.test(v)) v = +v;
+  if (typeof v !== 'number' || !isFinite(v)) return null;
+  v = Math.round(v);
+  return v >= YEAR_LO && v <= YEAR_HI ? v : null;
 }
 // "1874", "1874-05", "1874-05-12" -> {year, month, day, t} where t is a decimal year.
 function parseDate(v) {
-  if (typeof v === 'number' && isFinite(v)) return {year: Math.round(v), month: null, day: null, t: Math.round(v) + 0.5};
+  if (typeof v === 'number') { var ny = toYear(v); return ny == null ? null : {year: ny, month: null, day: null, t: ny + 0.5}; }
   var m = /^\s*(\d{3,4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?\s*$/.exec(String(v == null ? '' : v));
   if (!m) return null;
   var y = +m[1], mo = m[2] ? +m[2] : null, d = m[3] ? +m[3] : null;
@@ -135,8 +150,9 @@ function linkList(v, single) {
   var out = [];
   var add = function (x) {
     if (!x) return;
+    // an address that may not be a link keeps its label, which is then shown as plain text
     if (typeof x === 'string') { if (safeUrl(x)) out.push({url: safeUrl(x), label: ''}); }
-    else if (typeof x === 'object' && safeUrl(x.url)) out.push({url: safeUrl(x.url), label: x.label ? String(x.label) : ''});
+    else if (typeof x === 'object' && (safeUrl(x.url) || x.label)) out.push({url: safeUrl(x.url), label: x.label ? String(x.label) : ''});
   };
   if (Array.isArray(v)) v.forEach(add); else add(v);
   if (single) add(single);
@@ -157,13 +173,13 @@ function jurisdictionText(j) {
 function normalize(raw) {
   raw = raw && typeof raw === 'object' ? raw : {};
   var site = raw.site && typeof raw.site === 'object' ? raw.site : {};
-  var str = {}, k;
+  var str = dict(), k;
   for (k in STR) str[k] = STR[k];
-  if (site.strings && typeof site.strings === 'object') for (k in site.strings) if (k in STR && typeof site.strings[k] === typeof STR[k]) str[k] = site.strings[k];
+  if (site.strings && typeof site.strings === 'object') for (k in site.strings) if (own(STR, k) && own(site.strings, k) && typeof site.strings[k] === typeof STR[k] && Array.isArray(site.strings[k]) === Array.isArray(STR[k])) str[k] = site.strings[k];
 
-  var access = {};
+  var access = dict();
   ACCESS_ORDER.forEach(function (a) {
-    var o = (site.access_categories && site.access_categories[a]) || {}, d = DEFAULT_ACCESS[a];
+    var o = (site.access_categories && own(site.access_categories, a) && site.access_categories[a]) || {}, d = DEFAULT_ACCESS[a];
     access[a] = {label: o.label ? String(o.label) : d.label, description: o.description ? String(o.description) : d.description, color: isColor(o.color) ? o.color.trim() : d.color};
   });
   var types = new Map(DEFAULT_TYPES);
@@ -171,14 +187,14 @@ function normalize(raw) {
     var tv = site.record_types[k];
     types.set(k, typeof tv === 'string' ? tv : (tv && tv.label) || titleCase(k));
   }
-  var events = {};
+  var events = dict();
   for (k in DEFAULT_EVENTS) events[k] = {label: DEFAULT_EVENTS[k][0], abbr: DEFAULT_EVENTS[k][1]};
   if (site.event_types && typeof site.event_types === 'object') for (k in site.event_types) {
     var ev = site.event_types[k];
     events[k] = typeof ev === 'string' ? {label: ev, abbr: ev} : {label: (ev && ev.label) || titleCase(k), abbr: (ev && ev.abbr) || (ev && ev.label) || titleCase(k)};
   }
 
-  var placeById = {}, sameType = site.gap_rule === 'same_type';
+  var placeById = dict(), sameType = site.gap_rule === 'same_type';
   var places = arr(raw.places).filter(function (p) {
     return p && typeof p === 'object' && p.id != null && typeof p.lat === 'number' && typeof p.lon === 'number' && Math.abs(p.lat) < 86 && Math.abs(p.lon) <= 180;
   }).map(function (p) {
@@ -192,7 +208,7 @@ function normalize(raw) {
         i: i, id: r.id != null ? String(r.id) : '', type: type, title: r.title ? String(r.title) : '', community: r.community ? String(r.community) : '',
         from: from, to: to, end: from == null ? null : (to == null ? from : to), upTo: from == null ? to : null,
         published: toYear(r.published), approximate: !!r.approximate,
-        access: DEFAULT_ACCESS[r.access] ? r.access : 'unknown',
+        access: own(DEFAULT_ACCESS, r.access) ? r.access : 'unknown',
         repository: r.repository ? String(r.repository) : '', reference: r.reference ? String(r.reference) : '', site: r.site ? String(r.site) : '',
         urls: linkList(r.urls, r.url), index_urls: linkList(r.index_urls, r.index_url),
         notes: r.notes ? String(r.notes) : '', verified: r.verified ? String(r.verified) : ''
@@ -209,7 +225,7 @@ function normalize(raw) {
     return o;
   });
 
-  var personById = {};
+  var personById = dict();
   var people = arr(raw.people).filter(function (p) { return p && typeof p === 'object' && p.id != null && (p.name || p.id); }).map(function (p) {
     var evs = arr(p.events).filter(function (e) { return e && typeof e === 'object'; }).map(function (e) {
       var type = e.type ? String(e.type) : 'other';
@@ -238,7 +254,7 @@ function normalize(raw) {
       e.gap = false;
       if (!e.place || e.year == null) return;
       var pl = placeById[e.place];
-      e.gap = !hasOnline(pl, e.year, sameType ? EVENT_RECORD[e.type] : null);
+      e.gap = !hasOnline(pl, e.year, sameType && own(EVENT_RECORD, e.type) ? EVENT_RECORD[e.type] : null);
       pl.events.push({t: e.t, year: e.year, gap: e.gap, person: o, e: e});
       if (e.gap) pl.gaps++;
     });
@@ -268,7 +284,7 @@ var ONLINE = {indexed_scans: 1, scans: 1, index: 1};
 var EVENT_RECORD = {birth: 'births', baptism: 'births', marriage: 'marriages', death: 'deaths', burial: 'deaths'};
 // Is there an online record at this place that covers year y (of the given record type, if one is given)?
 function hasOnline(place, y, type) {
-  return place.records.some(function (r) { return ONLINE[r.access] && r.from != null && r.from <= y && r.end >= y && (!type || r.type === type); });
+  return place.records.some(function (r) { return own(ONLINE, r.access) && r.from != null && r.from <= y && r.end >= y && (!type || r.type === type); });
 }
 // uncovered events at a place: its gap events, or every dated event when no records are noted at all
 function gapCount(p) { return p.records.length ? p.gaps : (p.people.length ? Math.max(1, p.events.length) : 0); }
@@ -329,14 +345,14 @@ function sortRecords(list, model) {
 // Every record set, grouped by where it is held or read: the repository if given, else the site, else one last
 // group for those with neither. Groups are in alphabetical order.
 function recordGroups(model) {
-  var by = {}, names = [];
+  var by = dict(), names = [];
   model.records.forEach(function (x) {
     var name = x.rec.repository || x.rec.site || '', k = norm(name);
     if (!by[k]) { by[k] = {name: name, items: []}; names.push(k); }
     by[k].items.push(x);
   });
   return names.sort(function (a, b) { return (a === '') - (b === '') || by[a].name.localeCompare(by[b].name); }).map(function (k) {
-    var g = by[k], seen = {};
+    var g = by[k], seen = dict();
     g.items = sortRecords(g.items, model);
     g.places = g.items.filter(function (x) { return seen[x.place.id] ? false : (seen[x.place.id] = true); }).length;
     if (!g.name) g.name = model.str.source_unknown;
@@ -434,7 +450,7 @@ function timelineLayout(place, model, o) {
   if (tk.length) {
     // one tick per 12 pixels of the visible window; events that bunch share a tick and show a count,
     // so a cluster comes apart as the timeline is zoomed in
-    var buckets = {}, BW = 12;
+    var buckets = dict(), BW = 12;
     tk.forEach(function (k) {
       if (k.t < v0 || k.t > v1) return;
       var b = Math.floor((x(k.t) - x0) / BW), c = buckets[b] || (buckets[b] = {x: x0 + b * BW + BW / 2, n: 0, gaps: 0, names: []});
@@ -460,7 +476,7 @@ function timelineLayout(place, model, o) {
   });
   var bottom = y + 2, H = bottom + 22;
   var step = tickStep(v1 - v0, x1 - x0, 40), ticks = [];
-  for (var ty = Math.ceil((v0 - EPS) / step) * step; ty <= v1 + EPS; ty += step) ticks.push({year: ty, x: x(ty)});
+  for (var ty = Math.ceil((v0 - EPS) / step) * step; ty <= v1 + EPS && ticks.length < 400; ty += step) ticks.push({year: ty, x: x(ty)});
   return {W: W, H: H, y0: y0, y1: y1, v0: v0, v1: v1, zoomed: zoomed, step: step, x0: x0, x1: x1, LW: LW, narrow: narrow, top: top, bottom: bottom, rows: rows, people: people, ticks: ticks, marks: marks,
     yearX: o.year != null && o.year + 0.5 >= v0 && o.year + 0.5 <= v1 ? x(o.year + 0.5) : null, x: x};
 }
@@ -476,7 +492,7 @@ function fitBox(x0, y0, x1, y1, w, h, maxK) {
 
 var core = {
   VERSION: VERSION, ACCESS_ORDER: ACCESS_ORDER, DEFAULT_ACCESS: DEFAULT_ACCESS, DEFAULT_TYPES: DEFAULT_TYPES, DEFAULT_EVENTS: DEFAULT_EVENTS, STR: STR,
-  esc: esc, norm: norm, safeUrl: safeUrl, isColor: isColor, parseDate: parseDate, formatDate: formatDate, normalize: normalize, bestAccess: bestAccess,
+  esc: esc, norm: norm, safeUrl: safeUrl, toYear: toYear, isColor: isColor, parseDate: parseDate, formatDate: formatDate, normalize: normalize, bestAccess: bestAccess,
   covers: covers, yearsText: yearsText, recordTitle: recordTitle, search: search, filterRecords: filterRecords, yearToX: yearToX, yearSpan: yearSpan,
   sortRecords: sortRecords, recordGroups: recordGroups, timelineLayout: timelineLayout, clampWindow: clampWindow, zoomWindow: zoomWindow, panWindow: panWindow, tickStep: tickStep, wheelZoom: wheelZoom, TL_MIN_SPAN: TL_MIN_SPAN, hasOnline: hasOnline, isGapPlace: isGapPlace, gapPlaces: gapPlaces, mx: mx, my: my, fitBox: fitBox, jurisdictionText: jurisdictionText
 };
@@ -496,8 +512,11 @@ function mount(container, raw, basemap) {
   var hasPeople = M.people.length > 0;
   var L = Math.max(1, Math.min(4, parseInt(container.getAttribute('data-heading-level'), 10) || 2));
   var H1 = 'h' + L, H2 = 'h' + (L + 1), H3 = 'h' + (L + 2);
-  var col = function (a) { return 'var(--rm-a-' + (DEFAULT_ACCESS[a] ? a : 'unknown') + ')'; };
-  var sw = function (a) { return '<i class="rm-sw rm-sw-' + a + '" style="background:' + col(a) + '"></i>'; };
+  // Colors are applied by class (rm-bg-, rm-fill-, rm-edge- plus the category), never by a style attribute, so the
+  // page works under a Content-Security-Policy that allows no inline styles.
+  var cat = function (a) { return own(DEFAULT_ACCESS, a) ? a : 'unknown'; };
+  var col = function (a) { return 'var(--rm-a-' + cat(a) + ')'; };
+  var sw = function (a) { return '<i class="rm-sw rm-sw-' + cat(a) + ' rm-bg-' + cat(a) + '"></i>'; };
   var P = M.places.map(function (p) { p.X = mx(p.lon); p.Y = my(p.lat); p.n = p.records.length; return p; });
 
   container.classList.add('rm');
@@ -550,7 +569,7 @@ function mount(container, raw, basemap) {
     for (var i = 0; i < boxes.length; i++) { var b = boxes[i]; if (!(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3])) return true; }
     return false;
   }
-  var have = {}, drawn = {x: 0, y: 0, k: 1}, timer = 0, lastDraw = 0;
+  var have = dict(), drawn = {x: 0, y: 0, k: 1}, timer = 0, lastDraw = 0;
   P.forEach(function (p) { have[norm(p.name)] = 1; p.alt_names.forEach(function (n) { have[norm(n)] = 1; }); });
   // The full drawing of the places and their labels. Not called for every frame of a drag: see nudge().
   function renderMap() {
@@ -675,11 +694,14 @@ function mount(container, raw, basemap) {
 
   /* ---- pane ---- */
   function links(list, dflt) {
-    return list.map(function (u, i) { return ' \u00b7 <a href="' + esc(u.url) + '" target="_blank" rel="noopener noreferrer">' + esc(u.label || dflt + (list.length > 1 ? ' ' + (i + 1) : '')) + '</a>'; }).join('');
+    return list.map(function (u, i) {
+      if (!u.url) return ' \u00b7 ' + esc(u.label);
+      return ' \u00b7 <a href="' + esc(u.url) + '" target="_blank" rel="noopener noreferrer">' + esc(u.label || dflt + (list.length > 1 ? ' ' + (i + 1) : '')) + '</a>';
+    }).join('');
   }
   function card(r, place) {
     var title = recordTitle(r, M);
-    return '<div class="rm-card" style="border-left-color:' + col(r.access) + '"><div><b>' + esc(title) + '</b>, ' + esc(yearsText(r, S)) + (place ? ' \u00b7 ' + esc(place.name) : '') + '</div>' +
+    return '<div class="rm-card rm-edge-' + cat(r.access) + '"><div><b>' + esc(title) + '</b>, ' + esc(yearsText(r, S)) + (place ? ' \u00b7 ' + esc(place.name) : '') + '</div>' +
       '<div class="rm-meta">' + sw(r.access) + esc(M.access[r.access].label) + (r.title && r.community ? ' \u00b7 ' + esc(r.community) : '') + (r.site ? ' \u00b7 ' + esc(r.site) : '') + links(r.urls, S.open) + links(r.index_urls, S.index) + '</div>' +
       (r.repository || r.reference ? '<div class="rm-meta">' + esc([r.repository, r.reference].filter(Boolean).join(', ')) + '</div>' : '') +
       (r.notes ? '<div>' + esc(r.notes) + '</div>' : '') +
@@ -694,7 +716,7 @@ function mount(container, raw, basemap) {
   }
   // The timeline's zoom belongs to the selected place (or, in a person's view, to that person): it is dropped
   // when another is chosen, and kept through every other redrawing of the pane.
-  var tlGeo = {};
+  var tlGeo = dict();
   function tlKey() { return st.sel ? 'p:' + st.sel.id : st.person ? 'r:' + st.person.id : ''; }
   function tlWindow() { if (st.tl && st.tl.key !== tlKey()) st.tl = null; return st.tl; }
   function personSpan(pr) { return yearSpan(pr.places.map(function (id) { return M.placeById[id]; }), pr.events.filter(function (e) { return e.place; })); }
@@ -729,7 +751,7 @@ function mount(container, raw, basemap) {
       if (row.first) s += '<text class="rm-rowlab" tabindex="0" role="button" data-act="type" data-t="' + esc(row.type) + '" x="4" y="' + row.labelY + '">' + esc(row.label) + '</text>';
       row.segs.forEach(function (g) {
         var r = g.rec, tip = recordTitle(r, M) + ', ' + yearsText(r, S) + ': ' + M.access[r.access].label;
-        s += '<rect class="rm-seg" tabindex="0" role="button" aria-pressed="false" data-act="seg" data-i="' + r.i + '" aria-label="' + esc(tip) + '" x="' + f(g.x) + '" y="' + row.y + '" width="' + f(g.w) + '" height="' + row.h + '" rx="1.5" style="fill:' + col(r.access) + '"' + (r.access === 'none' || r.access === 'lost' ? ' stroke-dasharray="3 2"' : '') + '><title>' + esc(tip) + '</title></rect>';
+        s += '<rect class="rm-seg rm-fill-' + cat(r.access) + '" tabindex="0" role="button" aria-pressed="false" data-act="seg" data-i="' + r.i + '" aria-label="' + esc(tip) + '" x="' + f(g.x) + '" y="' + row.y + '" width="' + f(g.w) + '" height="' + row.h + '" rx="1.5"' + (r.access === 'none' || r.access === 'lost' ? ' stroke-dasharray="3 2"' : '') + '><title>' + esc(tip) + '</title></rect>';
         var m = row.y + row.h / 2, e = g.x + g.w;
         if (g.cl) s += '<path class="rm-more" d="M' + f(g.x + 1.5) + ' ' + m + 'L' + f(g.x + 7) + ' ' + (row.y + 2.5) + 'L' + f(g.x + 7) + ' ' + (row.y + row.h - 2.5) + 'Z"/>';
         if (g.cr) s += '<path class="rm-more" d="M' + f(e - 1.5) + ' ' + m + 'L' + f(e - 7) + ' ' + (row.y + 2.5) + 'L' + f(e - 7) + ' ' + (row.y + row.h - 2.5) + 'Z"/>';

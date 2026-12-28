@@ -121,13 +121,19 @@ def check_url(rep, where, key, v):
     if not isinstance(v, str) or not v.strip():
         rep.error(where, f'"{key}" must be a web address (text)')
         return
-    u = v.strip()
-    if re.match(r"^(https?:|mailto:)", u, re.I):
-        if re.search(r"\s", u):
-            rep.error(where, f'"{key}" has a space in it: {u}')
+    # The same rule as safeUrl in src/records-map.js. Browsers drop tabs, line breaks and other control characters
+    # from an address and read "\\" as "/", so those are refused outright: with them, "java<tab>script:" or
+    # "/\\other.example" would look harmless here and not be.
+    if re.search(r"[\x00-\x20\x7f]", v):
+        rep.error(where, f'"{key}" has a space, tab, line break or control character in it: {json.dumps(v)}')
         return
-    if re.match(r"^[a-z][a-z0-9+.-]*:", u, re.I) or u.startswith("//"):
-        rep.error(where, f'"{key}" must start with http:// or https:// (or be a relative address): {u}')
+    if "\\" in v:
+        rep.error(where, f'"{key}" has a backslash in it: {json.dumps(v)}')
+        return
+    if re.match(r"^(https?://|mailto:)", v, re.I):
+        return
+    if re.match(r"^[a-z][a-z0-9+.-]*:", v, re.I) or v.startswith("//"):
+        rep.error(where, f'"{key}" must start with http:// or https:// (or be a relative address on the same site): {v}')
 
 
 def check_links(rep, where, obj, single, plural):
@@ -475,6 +481,14 @@ def validate(data):
     return rep
 
 
+class _NotJSON(Exception):
+    pass
+
+
+def _no_constants(name):
+    raise _NotJSON(f"{name} is not allowed in JSON (use a number, or leave the field out)")
+
+
 def main(argv):
     args = [a for a in argv[1:] if not a.startswith("--")]
     flags = {a for a in argv[1:] if a.startswith("--")}
@@ -483,7 +497,10 @@ def main(argv):
         return 2
     try:
         with open(args[0], encoding="utf-8") as f:
-            data = json.load(f)
+            data = json.load(f, parse_constant=_no_constants)
+    except _NotJSON as e:
+        print(f"ERROR  {args[0]} is not valid JSON: {e}", file=sys.stderr)
+        return 2
     except OSError as e:
         print(f"ERROR  cannot read {args[0]}: {e.strerror}", file=sys.stderr)
         return 2

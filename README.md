@@ -103,9 +103,27 @@ That is all. The script fills every element that has a `data-records-map` attrib
 - **Headings.** The map's title is an `<h2>`, with `<h3>` and `<h4>` below it. If the map is the whole page, add `data-heading-level="1"`. If your page has its own heading for the map, leave `site.title` out of the data.
 - **Width.** The map fills its container, up to 1100 pixels. It is laid out for phones from 380 pixels wide.
 - **Site generators** (Jekyll, Hugo, Eleventy, Astro, …): put the three files with your static assets, and the three lines above in a page or a layout.
-- **Content Security Policy.** The loader build uses no inline script or style elements; it sets some inline `style` attributes (the colors), so a strict policy needs `style-src-attr 'unsafe-inline'`.
+- **Content Security Policy.** See "Deploying safely" below. The loader build needs no inline script or style.
 - **Another basemap.** Add `data-basemap="/path/to/basemap.json"` to use your own outlines in the format of `src/basemap.json` (`countries`, `rivers`, `lakes`, as lists of `[lon, lat]` points), or `data-basemap="none"` for no outlines.
 - **From your own script.** `RecordsMap.init(element)` fills one element and returns a promise for an object with `selectPlace(id)`, `selectPerson(id)`, and `clear()`.
+
+## Deploying safely
+
+The page shows whatever is in the data file, so treat the data file as part of your site.
+
+- **Prefer the loader build on a website.** `records-map.js` and `records-map.css` are plain files, and the script puts no inline script, inline style, or event-handler attribute into the page, so it runs under a strict Content-Security-Policy. The single-file build is for opening from a folder or sending to someone: its script and styles are inline, so it cannot run under such a policy.
+- **Recommended policy** for the page that holds the map (the built `index.html` carries the same policy in a `<meta>` tag, except for `frame-ancestors`, which only works as a header):
+
+  ```
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'
+  ```
+
+  Add to it whatever the rest of your page needs. Category colors set in the data still work: the script sets them as CSS custom properties, which the policy allows.
+- **Host the data file on the same site** as the page. The script fetches the address in `data-records-map` and shows what it gets; do not point it at a file that someone else controls.
+- **Run the validator in your site's build**, and fail the build on errors: `python3 scripts/validate.py my-records.json`. `scripts/build.py` does this for you. The page defends itself as well (all text is escaped; only `http`, `https`, and `mailto` addresses, and relative addresses on the same site, become links; absurd years are ignored), but the validator tells you what is wrong and where.
+- **Subresource Integrity** is needed only if you serve the script or styles from another origin (a CDN). Served from your own site, it adds nothing.
+- **Links** in the data open in a new tab with `rel="noopener noreferrer"`.
+- **Privacy.** The data file is public to anyone who can open the page, including fields the page does not show.
 
 ## Cut a basemap for another region
 
@@ -122,11 +140,12 @@ python3 scripts/build.py my-records.json
 
 ```sh
 node --check src/records-map.js
-node tests/sanity.cjs                 # the search, filter, and timeline functions, on the sample
+node tests/sanity.cjs                 # the search, filter, timeline, and safety checks, on the sample
 node tests/sanity.cjs my-records.json # the same, on your data
+python3 tests/test_build.py           # the build and the validator against hostile and broken files
 ```
 
-Node is needed only for these checks, not to build or use the tool.
+Node is needed only for the first three checks, not to build or use the tool.
 
 ## What is in this folder
 

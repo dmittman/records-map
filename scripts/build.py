@@ -18,6 +18,7 @@ Standard library only.
 import html
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,13 +38,46 @@ def write(path, text):
     print(f"  {os.path.relpath(path)}  ({len(text.encode('utf-8')):,} bytes)")
 
 
+# The policy the loader page is built for. The single-file page cannot use it: its script and styles are inline.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+       "base-uri 'none'; object-src 'none'")
+
+
+def no_constants(name):
+    raise ValueError(f"{name} is not allowed in JSON")
+
+
+def load_json(path):
+    """Read strict JSON: NaN and Infinity, which Python would accept, are refused."""
+    with open(path, encoding="utf-8") as f:
+        return json.load(f, parse_constant=no_constants)
+
+
 def compact(obj):
-    return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
 
-def for_script(text):
-    """Make JSON or JavaScript safe to put inside a <script> element."""
-    return text.replace("</", "<\\/").replace("<!--", "<\\!--")
+def json_for_script(text):
+    """Make JSON safe inside a <script> element, or inside JavaScript source.
+
+    Every "<", ">" and "&" becomes a \\uXXXX escape, which is legal JSON wherever those characters can occur
+    (they only occur inside strings), so the text can hold neither "</script" nor "<!--". U+2028 and U+2029
+    are escaped as well, for JavaScript engines that treat them as line ends.
+    """
+    return (text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+            .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
+
+
+def js_for_script(text):
+    """Make this tool's own JavaScript safe inside a <script> element ("</" only occurs in its string literals)."""
+    if "<!--" in text or re.search(r"<script", text, re.I):
+        raise ValueError("the script contains '<!--' or '<script', which cannot be inlined safely")
+    return text.replace("</", "<\\/")
+
+
+def fill_template(page, parts):
+    """Put each part in its place in ONE pass, so that text that has been put in is never read again for tokens."""
+    return re.sub(r"\{\{([A-Z]+)\}\}", lambda m: parts[m.group(1)] if m.group(1) in parts else m.group(0), page)
 
 
 def main(argv):
@@ -60,10 +94,12 @@ def main(argv):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     try:
-        with open(args[0], encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, json.JSONDecodeError) as e:
-        print(f"ERROR  cannot read {args[0]}: {e}", file=sys.stderr)
+        data = load_json(args[0])
+    except (OSError, ValueError) as e:
+        print(f"ERROR  cannot read {args[0]} as JSON: {e}", file=sys.stderr)
+        return 2
+    if not isinstance(data, dict):
+        print(f"ERROR  {args[0]}: the top level must be a JSON object", file=sys.stderr)
         return 2
 
     if "--no-validate" not in argv:
@@ -76,7 +112,7 @@ def main(argv):
             print(f"Not built: {len(rep.errors)} errors in {args[0]}. Fix them, or run scripts/validate.py for the list.")
             return 1
 
-    basemap = compact(json.loads(read("src", "basemap.json")))
+    basemap = json_for_script(compact(load_json(os.path.join(ROOT, "src", "basemap.json"))))
     js = read("src", "records-map.js")
     marker = "/*RM_BASEMAP*/null"
     if js.count(marker) != 1:
@@ -88,11 +124,15 @@ def main(argv):
     site = data.get("site") if isinstance(data.get("site"), dict) else {}
     title = html.escape(str(site.get("title") or "Records map"))
     lang = html.escape(str(site.get("language") or "en"), quote=True)
-    data_json = compact(data)
+    try:
+        data_json = compact(data)
+    except ValueError as e:
+        print(f"ERROR  {args[0]} cannot be written as JSON: {e}", file=sys.stderr)
+        return 2
 
-    def fill(css_part, container, js_part):
-        return (page.replace("{{LANG}}", lang).replace("{{TITLE}}", title).replace("{{CSS}}", css_part)
-                .replace("{{CONTAINER}}", container).replace("{{JS}}", js_part))
+    def fill(meta, css_part, container, js_part):
+        return fill_template(page, {"LANG": lang, "TITLE": title, "META": meta, "CSS": css_part,
+                                    "CONTAINER": container, "JS": js_part})
 
     os.makedirs(out, exist_ok=True)
     print(f"Built from {args[0]}:")
@@ -100,13 +140,15 @@ def main(argv):
     write(os.path.join(out, "records-map.css"), css)
     write(os.path.join(out, "records-map.json"), data_json)
     write(os.path.join(out, "index.html"), fill(
+        '<meta http-equiv="Content-Security-Policy" content="' + html.escape(CSP, quote=True) + '">\n',
         '<link rel="stylesheet" href="records-map.css">',
         '<div data-records-map="records-map.json" data-heading-level="1"></div>',
         '<script src="records-map.js" defer></script>'))
     write(os.path.join(out, "records-map.single.html"), fill(
+        "",
         "<style>\n" + css + "</style>",
-        '<div data-records-map data-heading-level="1"><script type="application/json">' + for_script(data_json) + "</script></div>",
-        "<script>\n" + for_script(js) + "</script>"))
+        '<div data-records-map data-heading-level="1"><script type="application/json">' + json_for_script(data_json) + "</script></div>",
+        "<script>\n" + js_for_script(js) + "</script>"))
     return 0
 
 

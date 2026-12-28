@@ -10,6 +10,9 @@
   -webkit-text-size-adjust:100%;text-size-adjust:100%;
 }
 .rm *,.rm *::before,.rm *::after{box-sizing:border-box}
+/* for a page that is nothing but the map (the built index.html) */
+html.rm-page,html.rm-page body{margin:0;background:#f1e6cc}
+.rm-noscript{font:16px Georgia,serif;margin:1em}
 .rm-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .rm-head{text-align:center;border:1px solid var(--rm-line);outline:3px double var(--rm-line);outline-offset:3px;padding:10px 12px;margin:6px 4px 14px;background:rgba(255,250,235,.5)}
 .rm-title{font-size:clamp(20px,4.2vw,32px);line-height:1.2;margin:0;letter-spacing:.06em;font-variant:small-caps;font-weight:600;color:var(--rm-ink)}
@@ -68,6 +71,14 @@
 .rm-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin:8px 4px 2px;color:var(--rm-ink)}
 .rm-legend-note{font-size:13.5px;color:var(--rm-ink2);font-style:italic;margin:2px 4px 10px}
 .rm-sw{display:inline-block;width:22px;height:11px;vertical-align:middle;margin-right:5px;border:1px solid rgba(59,42,26,.6)}
+/* one color per access category, applied by class so that no style attribute is needed */
+.rm-bg-indexed_scans{background:var(--rm-a-indexed_scans)}.rm-tl .rm-fill-indexed_scans{fill:var(--rm-a-indexed_scans)}.rm .rm-card.rm-edge-indexed_scans{border-left-color:var(--rm-a-indexed_scans)}
+.rm-bg-scans{background:var(--rm-a-scans)}.rm-tl .rm-fill-scans{fill:var(--rm-a-scans)}.rm .rm-card.rm-edge-scans{border-left-color:var(--rm-a-scans)}
+.rm-bg-index{background:var(--rm-a-index)}.rm-tl .rm-fill-index{fill:var(--rm-a-index)}.rm .rm-card.rm-edge-index{border-left-color:var(--rm-a-index)}
+.rm-bg-offline{background:var(--rm-a-offline)}.rm-tl .rm-fill-offline{fill:var(--rm-a-offline)}.rm .rm-card.rm-edge-offline{border-left-color:var(--rm-a-offline)}
+.rm-bg-unknown{background:var(--rm-a-unknown)}.rm-tl .rm-fill-unknown{fill:var(--rm-a-unknown)}.rm .rm-card.rm-edge-unknown{border-left-color:var(--rm-a-unknown)}
+.rm-bg-none{background:var(--rm-a-none)}.rm-tl .rm-fill-none{fill:var(--rm-a-none)}.rm .rm-card.rm-edge-none{border-left-color:var(--rm-a-none)}
+.rm-bg-lost{background:var(--rm-a-lost)}.rm-tl .rm-fill-lost{fill:var(--rm-a-lost)}.rm .rm-card.rm-edge-lost{border-left-color:var(--rm-a-lost)}
 .rm-sw-none,.rm-sw-lost{border-style:dashed;border-color:var(--rm-ink)}
 .rm-sw-people{width:13px;height:13px;border-radius:50%;background:var(--rm-paper);border:2px dashed var(--rm-person);margin-left:4px;margin-right:10px}
 .rm-gaptxt{color:var(--rm-red);font-weight:600}

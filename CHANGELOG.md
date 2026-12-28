@@ -24,6 +24,18 @@ First version as a standalone tool, made from the single-page draft of 27 Dec 20
 - Keyboard use of the map (arrow keys, **+**, **−**, Enter) and of the timeline; visible focus; reduced motion respected.
 - Sample data with real towns and invented families.
 
+### Security
+
+Found in a review before release; none was in a published version.
+
+- `scripts/build.py` filled its page template with chained replacements, so a template token inside the data (`{{JS}}`) was expanded and could run script in the single-file page. The template is now filled in one pass, and data is never read for tokens.
+- Addresses such as `java<tab>script:…`, `\\other.example/x`, and `/\other.example/y` passed as relative links. The page now reads an address the way a browser does and makes a link only for `http`, `https`, `mailto`, and relative addresses that stay on the same site; the validator refuses spaces, control characters, and backslashes in addresses.
+- `<!--` in the data broke the single-file page. Inlined JSON now has every `<`, `>`, and `&` written as a `\u` escape.
+- Names that every JavaScript object answers to (`constructor`, `__proto__`) used as an id, a repository, or an access category crashed the page, and such an access category counted as an online record. Lookup tables keyed by data no longer have a prototype.
+- `NaN` and `Infinity` in a data file are refused by the build and the validator with a plain error.
+- A year in the millions made the timeline loop without end. The page ignores years outside 0 to 3000 and caps the number of axis labels.
+- The page no longer writes `style` attributes, so the loader build runs under a Content-Security-Policy with no inline-style exception; the built `index.html` carries that policy. See "Deploying safely" in the README.
+
 ### Changed from the draft
 
 - The basemap is wider: Europe to the Urals, the Caucasus, and Asia Minor (11 west to 62 east, 34 to 71.5 north), in place of Central and Eastern Europe only. It is cut at its edges instead of squeezed against them, is about 170 KB (was 62 KB), and records its own extent, which the validator reads. `scripts/make_basemap.py` cuts a basemap for any region from Natural Earth GeoJSON. The map can be zoomed out far enough to show all of it on a phone.
