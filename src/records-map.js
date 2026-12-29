@@ -57,6 +57,7 @@ var STR = {
   clear_filter: 'Clear filter',
   clear_person: 'Clear person',
   person_details: 'Person\u2019s details',
+  person_page: 'More about this person',
   person_chip: 'Places tied to {name} are ringed; lines on the timelines mark their dated events.',
   person_key: 'Lines mark events in the life of {name}; dashed lines are events that took place somewhere other than here.',
   events_heading: 'Events',
@@ -1076,6 +1077,7 @@ function mount(container, raw, basemap) {
     var pr = st.person;
     if (!pr || pr.places.indexOf(p.id) < 0) return '';
     return '<div class="rm-pnote"><button type="button" class="rm-link" data-act="person-view">' + esc(pr.name) + '</button>' + (pr.life ? ' <span class="rm-meta">(' + esc(pr.life) + ')</span>' : '') +
+      (pr.url ? ' <span class="rm-meta">\u00b7 <a href="' + esc(pr.url) + '" target="_blank" rel="noopener noreferrer">' + esc(S.person_page) + '</a></span>' : '') +
       '<ul class="rm-events">' + eventItems(pr, p) + '</ul></div>';
   }
   function personHTML(pr) {
@@ -1084,7 +1086,7 @@ function mount(container, raw, basemap) {
     return '<div class="rm-ph"><' + H2 + ' class="rm-h2">' + esc(pr.name) + (pr.life ? ' <span class="rm-life">' + esc(pr.life) + '</span>' : '') + '</' + H2 + '><button type="button" data-act="clear-person">' + esc(S.clear_person) + '</button></div>' +
       (pr.alt_names.length ? '<p class="rm-subl">' + esc(S.also) + ' ' + esc(pr.alt_names.join(', ')) + '</p>' : '') +
       (pr.notes ? '<p>' + esc(pr.notes) + '</p>' : '') +
-      (pr.url ? '<p class="rm-meta"><a href="' + esc(pr.url) + '" target="_blank" rel="noopener noreferrer">' + esc(S.open) + '</a></p>' : '') +
+      (pr.url ? '<p class="rm-meta"><a href="' + esc(pr.url) + '" target="_blank" rel="noopener noreferrer">' + esc(S.person_page) + '</a></p>' : '') +
       (pr.events.length ? '<' + H3 + ' class="rm-h3">' + esc(S.events_heading) + '</' + H3 + '><ul class="rm-events">' + eventItems(pr) + '</ul>' : '') +
       (tied.length ? '<' + H3 + ' class="rm-h3">' + esc(S.person_places_heading) + '</' + H3 + '>' + personKey() + (span ? tlControls() : '') + tied.map(function (p) {
         return '<div class="rm-pt"><button type="button" class="rm-link rm-ptn" data-act="place" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button> <span class="rm-subl">' + esc(p.jurisdictions[0] || p.modern_name || '') + '</span>' +

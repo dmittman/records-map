@@ -168,7 +168,7 @@ People are optional. They add these things to the page:
 | `alt_names` | list of text | no | Other names (a married name, another spelling). All are searched. |
 | `birth_year`, `death_year` | year | no | Shown after the name. Left out, they are taken from the person's `birth` and `death` events. |
 | `notes` | text | no | A line or two about the person. |
-| `url` | web address | no | A page about the person. |
+| `url` | web address | no | A page about the person, linked from their view. The link's wording is `person_page` in `site.strings`. |
 | `events` | list of events | no | See below. |
 
 ### An event
