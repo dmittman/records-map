@@ -38,6 +38,7 @@ var STR = {
   search_placeholder: 'Search a place, an archive, or a year',
   search_placeholder_people: 'Search a place, a person, an archive, or a year',
   all_places: 'All places',
+  copy_link: 'Copy link', link_copied: 'Link copied. It opens the map just as it is now.', link_manual: 'Copy this link:',
   borders: 'Today\u2019s borders',
   zoom_in: 'Zoom in', zoom_out: 'Zoom out', zoom_fit: 'Center on the selected place',
   map_label: 'Map of the places with records. Drag to move; pinch, hold Ctrl or Command and scroll, or use the buttons to zoom.',
@@ -219,8 +220,8 @@ function normalize(raw) {
       lat: p.lat, lon: p.lon, jurisdictions: arr(p.jurisdictions).map(jurisdictionText).filter(Boolean),
       families: arr(p.families).map(String), notes: p.notes ? String(p.notes) : '', links: linkList(p.links), records: recs, people: [], events: [], gaps: 0
     };
-    o.hay = norm([o.name, o.modern_name].concat(o.alt_names, o.jurisdictions, o.families).join('\n'));
-    recs.forEach(function (r) { r.hay = norm([r.title, r.repository, r.site, r.reference].join('\n')); });
+    o.hay = norm([o.name, o.modern_name].concat(o.alt_names, o.jurisdictions, o.families).join('\n')); o.hayw = words(o.hay);
+    recs.forEach(function (r) { r.hay = norm([r.title, r.repository, r.site, r.reference].join('\n')); r.hayw = words(r.hay); });
     placeById[o.id] = o;
     return o;
   });
@@ -246,7 +247,7 @@ function normalize(raw) {
       life: by != null || dy != null ? (by != null ? by : '?') + '\u2013' + (dy != null ? dy : '?') : '',
       notes: p.notes ? String(p.notes) : '', url: safeUrl(p.url), events: evs, places: []
     };
-    o.hay = norm([o.name].concat(o.alt_names).join('\n'));
+    o.hay = norm([o.name].concat(o.alt_names).join('\n')); o.hayw = words(o.hay);
     evs.forEach(function (e) { if (e.place && o.places.indexOf(e.place) < 0) o.places.push(e.place); });
     o.places.forEach(function (id) { placeById[id].people.push(o); });
     // A gap: a dated event at a place where no online record covers its year.
@@ -320,6 +321,49 @@ function recordTitle(r, model) {
   return r.title || (model.types.get(r.type) || titleCase(r.type)) + (r.community ? ' (' + r.community + ')' : '');
 }
 // Search places and people by text, or places by a four-digit year.
+// The words of a text, for matching a search word against the beginning of any of them.
+function words(s) { return ' ' + norm(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
+// Does a text match what was typed? Either the typing appears in it as it stands, or each word typed begins some
+// word of the text, in any order: "jos mit" finds Joseph MITTMAN.
+function matcher(typed) {
+  var n = norm(typed), w = words(typed).trim(), parts = w ? w.split(' ') : [];
+  return function (o) {
+    return o.hay.indexOf(n) >= 0 || (parts.length > 0 && parts.every(function (t) { return o.hayw.indexOf(' ' + t) >= 0; }));
+  };
+}
+// A link to the page as it stands. The state is a plain object of text and numbers; anything in a link that does
+// not name something in the data, or is not a sensible number, is ignored.
+var LINK_KEYS = ['place', 'person', 'q', 'rec', 'years', 'gaps', 'borders', 'map'];
+function encodeLink(o) {
+  return LINK_KEYS.filter(function (k) { return o[k] != null && o[k] !== ''; }).map(function (k) {
+    return k + '=' + encodeURIComponent(String(o[k])).replace(/%2C/g, ',').replace(/%20/g, '+');
+  }).join('&');
+}
+function decodeLink(hash) {
+  var o = {}, any = false;
+  String(hash || '').replace(/^#/, '').slice(0, 2000).split('&').forEach(function (part) {
+    var i = part.indexOf('='), k = part.slice(0, i), v;
+    if (i < 1 || LINK_KEYS.indexOf(k) < 0) return;
+    try { v = decodeURIComponent(part.slice(i + 1).replace(/\+/g, ' ')); } catch (err) { return; }
+    o[k] = v; any = true;
+  });
+  if (!any) return null;
+  ['years', 'map'].forEach(function (k) {
+    if (o[k] == null) return;
+    var a = o[k].split(',').map(Number), n = k === 'map' ? 3 : 2;
+    if (a.length === n && a.every(isFinite) && (k === 'map' ? Math.abs(a[0]) < 85 && Math.abs(a[1]) <= 180 && a[2] > 0 && a[2] <= 360 : a[0] < a[1])) o[k] = a; else delete o[k];
+  });
+  return o;
+}
+// A link names a record set by its id or, without one, by its type and years, with a number when several share them.
+function recordKeys(p) {
+  var seen = dict();
+  return p.records.map(function (r) {
+    var k = (r.id || [r.type, r.from == null ? '' : r.from, r.to == null ? '' : r.to].join('.')).replace(/,/g, '');
+    seen[k] = (seen[k] || 0) + 1;
+    return seen[k] > 1 ? k + '.' + seen[k] : k;
+  });
+}
 function search(model, q) {
   var v = String(q == null ? '' : q).trim();
   if (/^\d{4}$/.test(v)) {
@@ -328,12 +372,12 @@ function search(model, q) {
     return {kind: 'year', year: y, query: v, places: ps, people: [], records: []};
   }
   if (v.length < 2) return {kind: 'empty', year: null, query: v, places: [], people: [], records: []};
-  var n = norm(v);
+  var ok = matcher(v);
   return {
     kind: 'text', year: null, query: v,
-    places: model.places.filter(function (p) { return p.hay.indexOf(n) >= 0; }),
-    people: model.people.filter(function (p) { return p.hay.indexOf(n) >= 0; }),
-    records: sortRecords(model.records.filter(function (x) { return x.rec.hay.indexOf(n) >= 0; }), model)
+    places: model.places.filter(ok),
+    people: model.people.filter(ok),
+    records: sortRecords(model.records.filter(function (x) { return ok(x.rec); }), model)
   };
 }
 // Record sets in list order: by place name, then record type (in timeline order), then first year.
@@ -486,6 +530,8 @@ function timelineLayout(place, model, o) {
 var K = 60;
 function mx(lon) { return lon * K; }
 function my(lat) { return -Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI * K; }
+function unmx(X) { return X / K; }
+function unmy(Y) { return Math.atan(Math.exp(-Y / K * Math.PI / 180)) * 360 / Math.PI - 90; }
 // The view {x, y, k} that shows the box [x0, y0, x1, y1] (map units) in a w by h drawing.
 function fitBox(x0, y0, x1, y1, w, h, maxK) {
   var k = Math.min(w / Math.max(x1 - x0, 1e-6), h / Math.max(y1 - y0, 1e-6), maxK || 60);
@@ -493,6 +539,7 @@ function fitBox(x0, y0, x1, y1, w, h, maxK) {
 }
 
 var core = {
+  mx: mx, my: my, unmx: unmx, unmy: unmy, encodeLink: encodeLink, decodeLink: decodeLink, recordKeys: recordKeys,
   VERSION: VERSION, ACCESS_ORDER: ACCESS_ORDER, DEFAULT_ACCESS: DEFAULT_ACCESS, DEFAULT_TYPES: DEFAULT_TYPES, DEFAULT_EVENTS: DEFAULT_EVENTS, STR: STR,
   esc: esc, norm: norm, safeUrl: safeUrl, toYear: toYear, isColor: isColor, parseDate: parseDate, formatDate: formatDate, normalize: normalize, bestAccess: bestAccess,
   covers: covers, yearsText: yearsText, recordTitle: recordTitle, search: search, filterRecords: filterRecords, yearToX: yearToX, yearSpan: yearSpan,
@@ -530,7 +577,9 @@ function mount(container, raw, basemap) {
     '<input id="' + uid + 'q" class="rm-q" type="search" autocomplete="off" spellcheck="false" placeholder="' + esc(hasPeople ? S.search_placeholder_people : S.search_placeholder) + '">' +
     '<button type="button" class="rm-all">' + esc(S.all_places) + '</button>' +
     (hasPeople ? '<button type="button" class="rm-gaps" aria-pressed="false">' + esc(S.gaps) + '</button>' : '') +
-    (basemap ? '<button type="button" class="rm-bord" aria-pressed="false">' + esc(S.borders) + '</button>' : '') + '</div>' +
+    (basemap ? '<button type="button" class="rm-bord" aria-pressed="false">' + esc(S.borders) + '</button>' : '') +
+    '<button type="button" class="rm-copy">' + esc(S.copy_link) + '</button></div>' +
+    '<div class="rm-linkbox" role="status"></div>' +
     '<div class="rm-chip" hidden></div>' +
     '<div class="rm-mapbox"><svg class="rm-map" tabindex="0" role="group" aria-label="' + esc(S.map_label) + '"><g class="rm-base"></g><g class="rm-over"></g><g class="rm-fix"></g></svg>' +
     '<div class="rm-wheelhint" aria-hidden="true">' + esc(/Mac|iPhone|iPad|iPod/.test((win.navigator && (win.navigator.platform || win.navigator.userAgent)) || '') ? S.wheel_hint_cmd : S.wheel_hint_ctrl) + '</div>' +
@@ -1102,7 +1151,7 @@ function mount(container, raw, basemap) {
   pane.addEventListener('keydown', function (e) {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.namespaceURI === NS && e.target.hasAttribute('data-act')) { e.preventDefault(); act(e.target, true); }
   });
-  q.addEventListener('input', function () {
+  function runSearch() {
     var res = search(M, q.value);
     st.sel = null; st.filter = null;
     if (res.kind === 'empty') { st.res = null; st.hits = null; st.year = null; if (q.value.trim()) return; renderMap(); renderPane(); return; }
@@ -1112,7 +1161,59 @@ function mount(container, raw, basemap) {
     if (res.kind === 'text' && res.places.length === 1 && !res.people.length && !res.records.length) { var v = q.value; choose(res.places[0], true); q.value = v; return; }
     if (res.kind === 'text' && res.people.length === 1 && !res.places.length && !res.records.length) { var pr = res.people[0], v2 = q.value; choosePerson(pr); q.value = v2; return; }
     renderMap(); renderPane();
+  }
+  q.addEventListener('input', runSearch);
+
+  /* ---- links to the page as it stands ---- */
+  function linkState() {
+    var s = size(), v = st.view, w = tlWindow(), o = {};
+    if (st.sel) o.place = st.sel.id;
+    if (st.person) o.person = st.person.id;
+    if (st.res || st.year != null) o.q = q.value.trim();
+    if (st.sel && st.filter) { var keys = recordKeys(st.sel); o.rec = st.sel.records.filter(function (r) { return st.filter.has(r.i); }).map(function (r) { return keys[st.sel.records.indexOf(r)]; }).join(','); }
+    if (w) o.years = w.v0.toFixed(1) + ',' + w.v1.toFixed(1);
+    if (st.gaps) o.gaps = 1;
+    if (st.borders !== M.borders) o.borders = st.borders ? 1 : 0;
+    // the map's center and the width it shows, in degrees, so that a link fits a screen of another size
+    o.map = [unmy((s[1] / 2 - v.y) / v.k).toFixed(3), unmx((s[0] / 2 - v.x) / v.k).toFixed(3), (unmx((s[0] - v.x) / v.k) - unmx(-v.x / v.k)).toFixed(3)].join(',');
+    return o;
+  }
+  function openLink(o) {
+    overview(true);
+    if (o.borders != null) setBorders(o.borders === '1');
+    var pr = o.person != null ? M.personById[o.person] : null, p = o.place != null ? M.placeById[o.place] : null;
+    if (pr) choosePerson(pr);
+    if (o.gaps === '1' && gapsBtn) st.gaps = true;
+    if (o.q) { q.value = o.q.slice(0, 200); runSearch(); }
+    if (p) {
+      choose(p, true);
+      if (o.rec) {
+        var keys = recordKeys(p), want = o.rec.split(','), set = new Set(p.records.filter(function (r, i) { return want.indexOf(keys[i]) >= 0; }).map(function (r) { return r.i; }));
+        if (set.size) st.filter = set;
+      }
+    }
+    if (o.map) {
+      var s = size(), k = Math.max(0.05, Math.min(60, s[0] / Math.max(1e-6, mx(o.map[1] + o.map[2] / 2) - mx(o.map[1] - o.map[2] / 2))));
+      st.view = {k: k, x: s[0] / 2 - k * mx(o.map[1]), y: s[1] / 2 - k * my(o.map[0])};
+    } else if (p) recenter();
+    var f = st.filter;
+    renderMap(); renderPane();
+    if (f && st.sel) { st.filter = f; renderRecs(); }
+    if (o.years) { var g = tlGeoNow(); if (g) tlSet(clampWindow(o.years[0], o.years[1], g.y0, g.y1), g); }
+  }
+  var linkbox = $('.rm-linkbox'), linkTimer = 0;
+  $('.rm-copy').addEventListener('click', function () {
+    var url = String(win.location.href).split('#')[0] + '#' + encodeLink(linkState());
+    var done = function () { linkbox.textContent = S.link_copied; clearTimeout(linkTimer); linkTimer = setTimeout(function () { linkbox.textContent = ''; }, 5000); };
+    var byHand = function () {
+      clearTimeout(linkTimer);
+      linkbox.innerHTML = '<label>' + esc(S.link_manual) + ' <input class="rm-link-url" type="text" readonly value="' + esc(url) + '"></label>';
+      var i = linkbox.querySelector('input'); i.focus(); i.select();
+    };
+    if (win.navigator && win.navigator.clipboard && win.navigator.clipboard.writeText) win.navigator.clipboard.writeText(url).then(done, byHand); else byHand();
   });
+  function fromAddress() { var o = decodeLink(win.location && win.location.hash); if (o) openLink(o); }
+  win.addEventListener('hashchange', fromAddress);
   $('.rm-all').addEventListener('click', function () { overview(true); });
   if (gapsBtn) gapsBtn.addEventListener('click', function () { setGaps(!st.gaps); });
   var rt = null;
@@ -1123,7 +1224,7 @@ function mount(container, raw, basemap) {
   });
 
   setBorders(st.borders);
-  home(); renderPane();
+  home(); renderPane(); fromAddress();
   return {
     model: M, state: st,
     selectPlace: function (id) { var p = M.placeById[id]; if (p) { choose(p, true); recenter(); } },

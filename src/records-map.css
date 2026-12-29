@@ -98,6 +98,10 @@ html.rm-page,html.rm-page body{margin:0;background:#f1e6cc}
 .rm-meta{color:var(--rm-ink2);font-size:14px}
 .rm a{color:var(--rm-link)}
 .rm-tlbox{position:relative;margin-top:6px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.rm-linkbox{color:var(--rm-ink2);font-size:15px;margin:4px 0}
+.rm-linkbox:empty{display:none}
+.rm-linkbox label{display:flex;gap:8px;align-items:center}
+.rm .rm-link-url{flex:1;min-width:0;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--rm-line);background:var(--rm-card);color:var(--rm-ink)}
 .rm-tlsvg{position:relative}
 .rm-tlheld{position:absolute;left:0;top:0;width:100%;opacity:0}
 .rm-tlbox.rm-zoomed{cursor:grab}

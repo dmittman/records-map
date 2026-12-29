@@ -12,6 +12,8 @@ First version as a standalone tool, made from the single-page draft of 27 Dec 20
 
 ### Added
 
+- **Copy link** copies the page's address with its present state: the place, person, search or year, filtered records, timeline years, Gaps, borders, and the map's view. Opening the link brings the page back to that state.
+- Search matches the beginnings of words, in any order: "jos mit" finds Joseph MITTMAN.
 - A chosen person's events are listed in every place tied to them, and clicking their name in a place opens their details instead of clearing them.
 - Selecting a place no longer moves or zooms the map. The **◎** button now centers on the selected place (or fits a chosen person's places) at the current zoom, and is marked when the selected place is out of view. **All places** still returns to the full map.
 - Gaps is one switch (no separate "List of gaps" and "Turn off" buttons). It keeps the current selection, combines with a chosen person, search, or year, and rings gap places in red by the number of uncovered events.

@@ -381,6 +381,28 @@ test('security: absurd years cannot freeze the page', () => {
   for (const W of [240, 352, 1040, 100000]) assert.ok(core.timelineLayout(wide.places[0], wide, { W }).ticks.length <= 400);
   assert.ok(Date.now() - t0 < 500);
 });
+test('search: each word typed may begin any word of a name, in any order', () => {
+  const m = core.normalize({ places: [{ id: 'a', name: 'Nowe Miasto', lat: 49, lon: 24, records: [{ type: 'births', from: 1850, repository: 'State Archive in Lviv' }] }],
+    people: [['1', 'Joseph MITTMAN'], ['2', 'Ephram Joshua MITTMAN'], ['3', 'Joseph MANTELL'], ['4', 'Frank Joseph MITTMANN']].map(x => ({ id: x[0], name: x[1] })) });
+  const ids = q => core.search(m, q).people.map(p => p.id).sort().join('');
+  assert.strictEqual(ids('jos mit'), '124'); assert.strictEqual(ids('mit jos'), '124'); assert.strictEqual(ids('mit, jos'), '124');
+  assert.strictEqual(ids('joseph mit'), '14'); assert.strictEqual(ids('ittma'), '124', 'part of a word still matches by itself');
+  assert.strictEqual(ids('jos ittma'), '', 'with several words, each begins a word');
+  assert.strictEqual(core.search(m, 'mia now').places.length, 1); assert.strictEqual(core.search(m, 'lviv state').records.length, 1);
+  assert.strictEqual(core.search(m, ', ,').people.length, 0);
+});
+test('links: a state goes into a link and comes back; nonsense is ignored', () => {
+  const o = { place: 'nowe miasto', person: 'i3956', q: 'jos & m\u00edt=1', rec: 'births.1850.,births.1850..2', years: '1880.0,1900.5', gaps: 1, borders: 0, map: '49.250,24.100,3.500' };
+  const link = core.encodeLink(o); assert.ok(!/[\s"<>]/.test(link));
+  const back = core.decodeLink('#' + link);
+  assert.deepStrictEqual(back, { place: o.place, person: o.person, q: o.q, rec: o.rec, years: [1880, 1900.5], gaps: '1', borders: '0', map: [49.25, 24.1, 3.5] });
+  assert.strictEqual(core.decodeLink(''), null); assert.strictEqual(core.decodeLink('#section-2'), null);
+  assert.deepStrictEqual(core.decodeLink('#place=x&map=NaN,1,1&years=9,1&evil=1&__proto__=1'), { place: 'x' });
+  assert.deepStrictEqual(core.decodeLink('#place=%E0%A4%A&gaps=1'), { gaps: '1' });
+  assert.ok(Math.abs(core.unmy(core.my(49.4)) - 49.4) < 1e-9 && Math.abs(core.unmx(core.mx(24.6)) - 24.6) < 1e-9);
+  const m = core.normalize({ places: [{ id: 'a', name: 'A', lat: 49, lon: 24, records: [{ type: 'births', from: 1850 }, { type: 'births', from: 1850 }, { id: 'z,1', type: 'deaths' }] }] });
+  assert.deepStrictEqual(core.recordKeys(m.places[0]), ['births.1850.', 'births.1850..2', 'z1']);
+});
 test('security: the script writes no inline styles or handlers into its markup', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'records-map.js'), 'utf8');
   assert.ok(!/style\s*=\s*\\?["']/.test(src), 'no style attribute in generated markup');
