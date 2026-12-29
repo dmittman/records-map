@@ -44,7 +44,7 @@ def basemap_extent(path=None):
 BASEMAP_EXTENT = basemap_extent()
 
 KNOWN = {
-    "root": {"schema_version", "site", "places", "people", "$schema"},
+    "root": {"schema_version", "site", "places", "people", "record_sets", "$schema"},
     "site": {"title", "subtitle", "intro", "footnote", "language", "map", "access_categories", "record_types",
              "event_types", "strings", "gap_rule"},
     "map": {"bounds", "show_modern_borders", "labels"},
@@ -52,8 +52,10 @@ KNOWN = {
               "links", "records"},
     "record": {"id", "type", "title", "community", "from", "to", "approximate", "published", "access",
                "repository", "reference", "site", "url", "urls", "index_url", "index_urls", "notes", "verified"},
+    "record_set": {"id", "type", "title", "covers", "from", "to", "approximate", "published", "access",
+                   "repository", "reference", "site", "url", "urls", "index_url", "index_urls", "notes", "verified"},
     "person": {"id", "name", "alt_names", "birth_year", "death_year", "notes", "url", "events"},
-    "event": {"type", "date", "year", "approximate", "place", "place_name", "notes", "url"},
+    "event": {"type", "date", "year", "approximate", "place", "place_name", "record_sets", "notes", "url"},
 }
 
 
@@ -291,11 +293,11 @@ def check_site(rep, site):
     return types, events
 
 
-def check_record(rep, where, r, extra_types):
+def check_record(rep, where, r, extra_types, kind="record"):
     if not isinstance(r, dict):
         rep.error(where, "must be an object")
         return
-    check_unknown(rep, where, r, "record")
+    check_unknown(rep, where, r, kind)
     t = check_str(rep, where, r, "type", required=True)
     if isinstance(t, str) and t.strip():
         if not ID_RE.match(t):
@@ -408,6 +410,26 @@ def validate(data):
                         rep.error(w, f'"id" "{r["id"]}" is already used by records[{seen[r["id"]]}] of this place')
                     seen[r["id"]] = j
 
+    sets = data.get("record_sets")
+    set_ids = {}
+    if sets is not None and not isinstance(sets, list):
+        rep.error("record_sets", "must be a list (or leave it out)")
+    elif sets:
+        for i, r in enumerate(sets):
+            where = f"record_sets[{i}]"
+            check_record(rep, where, r, extra_types, "record_set")
+            if not isinstance(r, dict):
+                continue
+            check_str(rep, where, r, "title", required=True)
+            check_str(rep, where, r, "covers")
+            sid = r.get("id")
+            if not isinstance(sid, str) or not ID_RE.match(sid):
+                rep.error(where, f'"id" is required: lower-case letters, digits, _ or - (got {json.dumps(sid)})')
+            elif sid in set_ids:
+                rep.error(where, f'"id" "{sid}" is already used by record_sets[{set_ids[sid]}]')
+            else:
+                set_ids[sid] = i
+
     people = data.get("people")
     if people is not None:
         if not isinstance(people, list):
@@ -456,6 +478,12 @@ def validate(data):
                     elif t not in EVENT_TYPES and t not in extra_events:
                         rep.warn(w, f'"type" "{t}" is not a built-in event type and is not defined in site.event_types; '
                                     "its label on the timeline will be the key itself")
+                rs = e.get("record_sets")
+                if rs is not None:
+                    check_strs(rep, w, e, "record_sets")
+                    for x in rs if isinstance(rs, list) else []:
+                        if isinstance(x, str) and x not in set_ids:
+                            rep.error(w, f'"record_sets" names "{x}", which is not the id of a record set in this file')
                 y = None
                 if e.get("date") is not None:
                     y = check_date(rep, w, "date", e["date"])

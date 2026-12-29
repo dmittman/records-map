@@ -10,7 +10,8 @@
     "schema_version": {"type": "string", "pattern": "^1\\.[0-9]+$", "description": "\"1.0\". The page reads any 1.x file."},
     "site": {"$ref": "#/$defs/site"},
     "places": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/place"}},
-    "people": {"type": "array", "items": {"$ref": "#/$defs/person"}}
+    "people": {"type": "array", "items": {"$ref": "#/$defs/person"}},
+    "record_sets": {"type": "array", "items": {"$ref": "#/$defs/record_set"}, "description": "Records organized by person and not tied to one place."}
   },
   "$defs": {
     "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"},
@@ -135,6 +136,14 @@
         "verified": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
       }
     },
+    "record_set": {
+      "allOf": [{"$ref": "#/$defs/record"}],
+      "required": ["id", "title", "type", "access"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "covers": {"type": "string", "description": "Whom the set covers, in words."}
+      }
+    },
     "person": {
       "type": "object",
       "required": ["id", "name"],
@@ -159,6 +168,7 @@
         "approximate": {"type": "boolean"},
         "place": {"$ref": "#/$defs/id", "description": "The id of a place in this file."},
         "place_name": {"type": "string", "description": "For an event at a place that is not in this file."},
+        "record_sets": {"type": "array", "items": {"$ref": "#/$defs/id"}, "description": "The ids of the record sets this event was found in."},
         "notes": {"type": "string"},
         "url": {"$ref": "#/$defs/url"}
       }

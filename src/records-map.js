@@ -79,6 +79,11 @@ var STR = {
   gaps_events: '{n} dated events in years with no online record', gaps_event_one: '1 dated event in a year with no online record',
   dated_events: '{n} dated events', dated_event_one: '1 dated event',
   gap_tag: 'no online record noted for this year',
+  record_sets_heading: 'Records not tied to one place',
+  record_sets_note: 'Each of these sets is organized by person and covers many places. A set answers only for the people found in it, never for a whole place.',
+  record_sets_here: 'Records not tied to one place, for people here',
+  set_covers: 'Covers', set_people: 'Found in it', found_in: 'found in',
+  sets_only: 'No records of this place are listed; the events here were found in records not tied to one place',
   no_records_people: 'People here, records not yet looked for',
   n_people: '{n} people', one_person: '1 person',
   people_row: 'People',
@@ -195,26 +200,37 @@ function normalize(raw) {
     events[k] = typeof ev === 'string' ? {label: ev, abbr: ev} : {label: (ev && ev.label) || titleCase(k), abbr: (ev && ev.abbr) || (ev && ev.label) || titleCase(k)};
   }
 
+  function readRecord(r, i) {
+    var type = r.type ? String(r.type) : 'other';
+    if (!types.has(type)) types.set(type, titleCase(type));
+    var from = toYear(r.from), to = toYear(r.to);
+    if (from == null && to != null) { from = null; }
+    if (from != null && to != null && to < from) to = from;
+    return {
+      i: i, id: r.id != null ? String(r.id) : '', type: type, title: r.title ? String(r.title) : '', community: r.community ? String(r.community) : '',
+      from: from, to: to, end: from == null ? null : (to == null ? from : to), upTo: from == null ? to : null,
+      published: toYear(r.published), approximate: !!r.approximate,
+      access: own(DEFAULT_ACCESS, r.access) ? r.access : 'unknown',
+      repository: r.repository ? String(r.repository) : '', reference: r.reference ? String(r.reference) : '', site: r.site ? String(r.site) : '',
+      urls: linkList(r.urls, r.url), index_urls: linkList(r.index_urls, r.index_url),
+      notes: r.notes ? String(r.notes) : '', verified: r.verified ? String(r.verified) : ''
+    };
+  }
+  // Record sets organized by person rather than by place (consular death reports, tracing-service files). An event
+  // names the sets it was found in; a set answers for those events only, never for a place.
+  var setById = dict();
+  var sets = arr(raw.record_sets).filter(function (r) { return r && typeof r === 'object' && r.id != null; }).map(function (r, i) {
+    var o = readRecord(r, i);
+    o.covers = r.covers ? String(r.covers) : ''; o.people = [];
+    o.hay = norm([o.title, o.repository, o.site, o.reference, o.covers].join('\n')); o.hayw = words(o.hay);
+    setById[o.id] = o;
+    return o;
+  });
   var placeById = dict(), sameType = site.gap_rule === 'same_type';
   var places = arr(raw.places).filter(function (p) {
     return p && typeof p === 'object' && p.id != null && typeof p.lat === 'number' && typeof p.lon === 'number' && Math.abs(p.lat) < 86 && Math.abs(p.lon) <= 180;
   }).map(function (p) {
-    var recs = arr(p.records).filter(function (r) { return r && typeof r === 'object'; }).map(function (r, i) {
-      var type = r.type ? String(r.type) : 'other';
-      if (!types.has(type)) types.set(type, titleCase(type));
-      var from = toYear(r.from), to = toYear(r.to);
-      if (from == null && to != null) { from = null; }
-      if (from != null && to != null && to < from) to = from;
-      return {
-        i: i, id: r.id != null ? String(r.id) : '', type: type, title: r.title ? String(r.title) : '', community: r.community ? String(r.community) : '',
-        from: from, to: to, end: from == null ? null : (to == null ? from : to), upTo: from == null ? to : null,
-        published: toYear(r.published), approximate: !!r.approximate,
-        access: own(DEFAULT_ACCESS, r.access) ? r.access : 'unknown',
-        repository: r.repository ? String(r.repository) : '', reference: r.reference ? String(r.reference) : '', site: r.site ? String(r.site) : '',
-        urls: linkList(r.urls, r.url), index_urls: linkList(r.index_urls, r.index_url),
-        notes: r.notes ? String(r.notes) : '', verified: r.verified ? String(r.verified) : ''
-      };
-    });
+    var recs = arr(p.records).filter(function (r) { return r && typeof r === 'object'; }).map(readRecord);
     var o = {
       id: String(p.id), name: String(p.name || p.id), alt_names: arr(p.alt_names).map(String), modern_name: p.modern_name ? String(p.modern_name) : '',
       lat: p.lat, lon: p.lon, jurisdictions: arr(p.jurisdictions).map(jurisdictionText).filter(Boolean),
@@ -237,7 +253,8 @@ function normalize(raw) {
         type: type, label: def.label, abbr: def.abbr, date: d, t: d ? d.t : null, year: d ? d.year : null, approximate: !!e.approximate,
         dateText: formatDate(d, str.months, !!e.approximate, str.about), short: def.abbr + (d ? ' ' + (e.approximate ? 'c. ' : '') + d.year : ''),
         place: place, placeName: place ? placeById[place].name : (e.place_name ? String(e.place_name) : ''),
-        notes: e.notes ? String(e.notes) : '', url: safeUrl(e.url)
+        notes: e.notes ? String(e.notes) : '', url: safeUrl(e.url),
+        sets: arr(e.record_sets).map(function (id) { return setById[String(id)]; }).filter(Boolean)
       };
     }).sort(function (a, b) { return (a.t == null ? 1e9 : a.t) - (b.t == null ? 1e9 : b.t); });
     var by = toYear(p.birth_year), dy = toYear(p.death_year);
@@ -253,9 +270,11 @@ function normalize(raw) {
     // A gap: a dated event at a place where no online record covers its year.
     evs.forEach(function (e) {
       e.gap = false;
+      e.sets.forEach(function (x) { if (x.people.indexOf(o) < 0) x.people.push(o); });
       if (!e.place || e.year == null) return;
       var pl = placeById[e.place];
-      e.gap = !hasOnline(pl, e.year, sameType && own(EVENT_RECORD, e.type) ? EVENT_RECORD[e.type] : null);
+      var need = sameType && own(EVENT_RECORD, e.type) ? EVENT_RECORD[e.type] : null;
+      e.gap = !hasOnline(pl, e.year, need) && !e.sets.some(function (x) { return own(ONLINE, x.access) && (!need || x.type === need); });
       pl.events.push({t: e.t, year: e.year, gap: e.gap, person: o, e: e});
       if (e.gap) pl.gaps++;
     });
@@ -275,7 +294,7 @@ function normalize(raw) {
     title: site.title ? String(site.title) : '', subtitle: site.subtitle ? String(site.subtitle) : '', intro: site.intro ? String(site.intro) : '',
     footnote: site.footnote ? String(site.footnote) : '', bounds: bounds, borders: !!map.show_modern_borders,
     labels: {regions: arr(lab.regions).filter(pt), seas: arr(lab.seas).filter(pt), towns: arr(lab.towns).filter(pt)},
-    access: access, types: types, events: events, str: str, places: places, placeById: placeById, people: people, personById: personById,
+    access: access, types: types, events: events, str: str, places: places, placeById: placeById, sets: sets, setById: setById, people: people, personById: personById,
     unplaced: people.filter(function (p) { return !p.places.length; }),
     records: places.reduce(function (all, p) { p.records.forEach(function (r) { all.push({place: p, rec: r}); }); return all; }, []), gapRule: sameType ? 'same_type' : 'any'
   };
@@ -289,8 +308,14 @@ var EVENT_RECORD = {birth: 'births', baptism: 'births', marriage: 'marriages', d
 function hasOnline(place, y, type) {
   return place.records.some(function (r) { return own(ONLINE, r.access) && r.from != null && r.from <= y && r.end >= y && (!type || r.type === type); });
 }
-// uncovered events at a place: its gap events, or every dated event when no records are noted at all
-function gapCount(p) { return p.records.length ? p.gaps : (p.people.length ? Math.max(1, p.events.length) : 0); }
+// uncovered events at a place: its gap events; a place with people, no records, and no dated event counts as one
+function gapCount(p) { return p.records.length || p.events.length ? p.gaps : (p.people.length ? 1 : 0); }
+// the record sets that the events of people at a place were found in
+function setsAt(p) {
+  var out = [];
+  p.people.forEach(function (o) { o.events.forEach(function (e) { if (e.place === p.id) e.sets.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); }); }); });
+  return out;
+}
 function isGapPlace(p) { return gapCount(p) > 0; }
 // Places to go after: most events without an online record first, then places with people and no records at all.
 function gapPlaces(model) {
@@ -369,14 +394,15 @@ function search(model, q) {
   if (/^\d{4}$/.test(v)) {
     var y = +v;
     var ps = model.places.filter(function (p) { return bestAccess(p, y); }).sort(function (a, b) { return rank(bestAccess(a, y)) - rank(bestAccess(b, y)) || a.name.localeCompare(b.name); });
-    return {kind: 'year', year: y, query: v, places: ps, people: [], records: []};
+    return {kind: 'year', year: y, query: v, places: ps, people: [], sets: [], records: []};
   }
-  if (v.length < 2) return {kind: 'empty', year: null, query: v, places: [], people: [], records: []};
+  if (v.length < 2) return {kind: 'empty', year: null, query: v, places: [], people: [], sets: [], records: []};
   var ok = matcher(v);
   return {
     kind: 'text', year: null, query: v,
     places: model.places.filter(ok),
     people: model.people.filter(ok),
+    sets: model.sets.filter(ok),
     records: sortRecords(model.records.filter(function (x) { return ok(x.rec); }), model)
   };
 }
@@ -543,7 +569,7 @@ var core = {
   VERSION: VERSION, ACCESS_ORDER: ACCESS_ORDER, DEFAULT_ACCESS: DEFAULT_ACCESS, DEFAULT_TYPES: DEFAULT_TYPES, DEFAULT_EVENTS: DEFAULT_EVENTS, STR: STR,
   esc: esc, norm: norm, safeUrl: safeUrl, toYear: toYear, isColor: isColor, parseDate: parseDate, formatDate: formatDate, normalize: normalize, bestAccess: bestAccess,
   covers: covers, yearsText: yearsText, recordTitle: recordTitle, search: search, filterRecords: filterRecords, yearToX: yearToX, yearSpan: yearSpan,
-  sortRecords: sortRecords, recordGroups: recordGroups, EVENT_RECORD: EVENT_RECORD, timelineLayout: timelineLayout, clampWindow: clampWindow, zoomWindow: zoomWindow, panWindow: panWindow, tickStep: tickStep, wheelZoom: wheelZoom, TL_MIN_SPAN: TL_MIN_SPAN, hasOnline: hasOnline, isGapPlace: isGapPlace, gapPlaces: gapPlaces, mx: mx, my: my, fitBox: fitBox, jurisdictionText: jurisdictionText
+  sortRecords: sortRecords, recordGroups: recordGroups, EVENT_RECORD: EVENT_RECORD, timelineLayout: timelineLayout, clampWindow: clampWindow, zoomWindow: zoomWindow, panWindow: panWindow, tickStep: tickStep, wheelZoom: wheelZoom, TL_MIN_SPAN: TL_MIN_SPAN, hasOnline: hasOnline, setsAt: setsAt, gapCount: gapCount, isGapPlace: isGapPlace, gapPlaces: gapPlaces, mx: mx, my: my, fitBox: fitBox, jurisdictionText: jurisdictionText
 };
 
 /* ------------------------------------------------------------------ *
@@ -759,6 +785,15 @@ function mount(container, raw, basemap) {
       (r.notes ? '<div>' + esc(r.notes) + '</div>' : '') +
       (r.verified ? '<div class="rm-meta">' + esc(S.checked) + ' ' + esc(formatDate(parseDate(r.verified), S.months) || r.verified) + '</div>' : '') + '</div>';
   }
+  function setCard(x, here) {
+    var who = here ? x.people.filter(function (o) { return o.events.some(function (e) { return e.place === here.id && e.sets.indexOf(x) >= 0; }); }) : x.people;
+    who = who.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+    return '<div class="rm-set">' + card(x) + (x.covers ? '<p class="rm-meta">' + esc(S.set_covers) + ': ' + esc(x.covers) + '</p>' : '') +
+      (who.length ? '<p class="rm-meta">' + esc(S.set_people) + ': ' + who.map(function (o) { return '<button type="button" class="rm-link" data-act="person" data-id="' + esc(o.id) + '">' + esc(o.name) + '</button>' + (o.life ? ' (' + esc(o.life) + ')' : ''); }).join('; ') + '</p>' : '') + '</div>';
+  }
+  function setsHTML() {
+    return heading(S.record_sets_heading, M.sets.length) + '<p class="rm-hint">' + esc(S.record_sets_note) + '</p><div class="rm-sets">' + M.sets.map(function (x) { return setCard(x); }).join('') + '</div>';
+  }
   function tlWidth() { return Math.max(260, Math.floor(pane.clientWidth || 800)); }
   function personEvents(place) {
     if (!st.person) return [];
@@ -838,7 +873,7 @@ function mount(container, raw, basemap) {
       (p.families.length ? '<p class="rm-fam">' + esc(S.families) + ': ' + esc(p.families.join(', ')) + '</p>' : '') +
       (p.notes ? '<p>' + esc(p.notes) + '</p>' : '') +
       (p.links.length ? '<p class="rm-meta">' + links(p.links, S.open).replace(/^ \u00b7 /, '') + '</p>' : '') +
-      (!p.records.length && p.people.length ? '<p class="rm-gapnote"><i class="rm-sw rm-sw-people"></i>' + esc(S.no_records_people) + '.</p>' : '') +
+      (!p.records.length && p.people.length ? '<p class="rm-gapnote"><i class="rm-sw rm-sw-people"></i>' + esc(isGapPlace(p) ? S.no_records_people : S.sets_only) + '.</p>' : '') +
       (p.gaps && p.records.length ? '<p class="rm-gapnote">' + esc(fmt(S.place_gaps, {n: p.gaps, total: p.events.length})) + '</p>' : '') +
       personHere(p) +
       (function () {
@@ -846,7 +881,8 @@ function mount(container, raw, basemap) {
         return t ? t + '<p class="rm-hint">' + (p.records.some(function (r) { return r.from != null; }) ? esc(S.timeline_hint) + ' ' : '') + esc(S.tl_hint) + '</p>' + (p.events.length ? '<p class="rm-key"><span class="rm-keytick"></span>' + esc(S.ticks_key) + '</p>' : '') + personKey() : '';
       })() +
       (p.people.length ? '<' + H3 + ' class="rm-h3">' + esc(S.people_here) + '</' + H3 + '><ul class="rm-people" tabindex="0" aria-label="' + esc(S.people_here) + '">' + p.people.map(function (pr) { return personLine(pr, p); }).join('') + '</ul>' : '') +
-      '<' + H3 + ' class="rm-h3">' + esc(S.records_heading) + '</' + H3 + '><div class="rm-recs"></div>';
+      '<' + H3 + ' class="rm-h3">' + esc(S.records_heading) + '</' + H3 + '><div class="rm-recs"></div>' +
+      (function (here) { return here.length ? '<' + H3 + ' class="rm-h3">' + esc(S.record_sets_here) + '</' + H3 + '>' + here.map(function (x) { return setCard(x, p); }).join('') : ''; })(setsAt(p));
   }
   function renderRecs(keepHeight) {
     var box = pane.querySelector('.rm-recs'), p = st.sel;
@@ -979,7 +1015,7 @@ function mount(container, raw, basemap) {
     var rs = p.records.filter(function (r) { return y == null || covers(r, y); }), meta;
     var who = p.people.length ? ' \u00b7 ' + esc(count(p.people.length, 'one_person', 'n_people')) : '';
     if (y != null) meta = rs.map(function (r) { return '<span class="rm-nb">' + sw(r.access) + esc(recordTitle(r, M)) + ' ' + esc(yearsText(r, S)) + '</span>'; }).join(' ');
-    else if (!p.records.length && p.people.length) meta = '<i class="rm-sw rm-sw-people"></i>' + esc(S.no_records_people) + (gaps && p.events.length ? ' \u00b7 <span class="rm-gaptxt">' + esc(count(p.events.length, 'dated_event_one', 'dated_events')) + '</span>' : '') + who;
+    else if (!p.records.length && p.people.length) meta = '<i class="rm-sw rm-sw-people"></i>' + esc(isGapPlace(p) ? S.no_records_people : S.sets_only) + (gaps && p.gaps ? ' \u00b7 <span class="rm-gaptxt">' + esc(count(p.gaps, 'dated_event_one', 'dated_events')) + '</span>' : '') + who;
     else if (gaps) meta = '<span class="rm-gaptxt">' + esc(count(p.gaps, 'gaps_event_one', 'gaps_events')) + '</span>' + who;
     else meta = esc(count(rs.length, 'one_record', 'n_records')) + who;
     return '<li><button type="button" class="rm-hit" data-act="place" data-id="' + esc(p.id) + '"><b>' + esc(p.name) + '</b> <span class="rm-subl">' + esc(p.jurisdictions[0] || p.modern_name || '') + '</span><br><span class="rm-meta">' + meta + '</span></button></li>';
@@ -1014,20 +1050,23 @@ function mount(container, raw, basemap) {
       s = heading(S.places_heading, P.length) + placesList(P.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }), null);
       if (hasPeople) s += heading(S.people_heading, M.people.length) + peopleList(M.people, S.people_heading);
       if (M.records.length) s += recordsHTML();
+      if (M.sets.length) s += setsHTML();
       return s;
     }
     s = '<' + H2 + ' class="rm-h2">' + esc(res.kind === 'year' ? fmt(S.covers, {year: res.year}) : fmt(S.matching, {q: res.query})) + '</' + H2 + '>';
-    if (!res.places.length && !res.people.length && !res.records.length) return s + '<p>' + esc(S.nothing) + '</p>';
-    var several = (res.people.length > 0) + (res.places.length > 0) + (res.records.length > 0) > 1;
+    if (!res.places.length && !res.people.length && !res.records.length && !res.sets.length) return s + '<p>' + esc(S.nothing) + '</p>';
+    var several = (res.people.length > 0) + (res.places.length > 0) + (res.records.length > 0) + (res.sets.length > 0) > 1;
     if (res.people.length) s += '<' + H3 + ' class="rm-h3">' + esc(S.people_heading) + '</' + H3 + '>' + peopleList(res.people, S.people_heading);
     if (res.places.length) s += (several ? '<' + H3 + ' class="rm-h3">' + esc(S.places_heading) + '</' + H3 + '>' : '') + placesList(res.places, res.year);
     if (res.records.length) s += '<' + H3 + ' class="rm-h3">' + esc(S.records_results) + ' <span class="rm-life">' + res.records.length + '</span></' + H3 + '><ul class="rm-hits" tabindex="0" aria-label="' + esc(S.records_results) + '">' + res.records.map(recLine).join('') + '</ul>';
+    if (res.sets.length) s += '<' + H3 + ' class="rm-h3">' + esc(S.record_sets_heading) + ' <span class="rm-life">' + res.sets.length + '</span></' + H3 + '>' + res.sets.map(function (x) { return setCard(x); }).join('');
     return s;
   }
   function eventItems(pr, here) {
     return pr.events.map(function (e) {
         return '<li><span class="rm-evd">' + esc(e.dateText || '\u2014') + '</span> <b>' + esc(e.label) + '</b>' +
           (e.place && here && e.place === here.id ? ' \u00b7 <b>' + esc(e.placeName) + '</b>' : e.place ? ' \u00b7 <button type="button" class="rm-link" data-act="place" data-id="' + esc(e.place) + '">' + esc(e.placeName) + '</button>' : e.placeName ? ' \u00b7 ' + esc(e.placeName) : '') +
+          (e.sets.length ? ' \u00b7 ' + esc(S.found_in) + ' ' + esc(e.sets.map(function (x) { return recordTitle(x, M); }).join('; ')) : '') +
           (e.gap ? ' \u00b7 <span class="rm-gaptxt">' + esc(S.gap_tag) + '</span>' : '') +
           (e.notes ? ' \u00b7 ' + esc(e.notes) : '') + (e.url ? ' \u00b7 <a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(S.open) + '</a>' : '') + '</li>';
       }).join('');
@@ -1158,8 +1197,8 @@ function mount(container, raw, basemap) {
     st.year = res.year; st.res = res;
     // on the map, keep the places that match and the places of the record sets that match
     st.hits = res.places.concat(res.records.map(function (x) { return x.place; }).filter(function (p, i, all) { return res.places.indexOf(p) < 0 && all.indexOf(p) === i; }));
-    if (res.kind === 'text' && res.places.length === 1 && !res.people.length && !res.records.length) { var v = q.value; choose(res.places[0], true); q.value = v; return; }
-    if (res.kind === 'text' && res.people.length === 1 && !res.places.length && !res.records.length) { var pr = res.people[0], v2 = q.value; choosePerson(pr); q.value = v2; return; }
+    if (res.kind === 'text' && res.places.length === 1 && !res.people.length && !res.records.length && !res.sets.length) { var v = q.value; choose(res.places[0], true); q.value = v; return; }
+    if (res.kind === 'text' && res.people.length === 1 && !res.places.length && !res.records.length && !res.sets.length) { var pr = res.people[0], v2 = q.value; choosePerson(pr); q.value = v2; return; }
     renderMap(); renderPane();
   }
   q.addEventListener('input', runSearch);

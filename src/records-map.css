@@ -135,6 +135,7 @@ html.rm-page,html.rm-page body{margin:0;background:#f1e6cc}
 .rm-keytick{display:inline-block;width:4px;height:12px;background:var(--rm-red);margin:0 8px 0 4px;vertical-align:middle}
 .rm-keyline{display:inline-block;width:0;height:14px;border-left:2px solid var(--rm-person);margin:0 8px 0 4px;vertical-align:middle}
 .rm-card{border-left:6px solid var(--rm-line);background:rgba(255,250,235,.6);padding:6px 10px;margin:6px 0;font-size:15px;overflow-wrap:anywhere}
+.rm .rm-set{margin:10px 0}.rm .rm-set .rm-card{margin-bottom:2px}.rm .rm-set p{margin:2px 0 2px 16px}
 .rm-card b{font-variant:small-caps;letter-spacing:.03em}
 .rm-filter{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:6px 10px;margin:6px 0;border:1px solid var(--rm-ink);background:var(--rm-card);font-size:15px}
 .rm-filter span{flex:1 1 200px}

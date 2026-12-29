@@ -23,6 +23,7 @@ A complete example is `sample/records-map.sample.json`.
 | `site` | object | no | Titles, the map's starting view and lettering, and the wording and colors of the legend. |
 | `places` | list of places | yes | At least one. |
 | `people` | list of people | no | Leave it out and the page has no people features: the search box searches places and years only. |
+| `record_sets` | list of record sets | no | Records organized by person and not tied to one place. See below. |
 | `$schema` | text | no | A path to the schema, for editors that check JSON as you type. |
 
 ## `site`
@@ -134,6 +135,20 @@ One entry is one series of records for one stretch of years with one kind of acc
 
 A record with `from` is drawn on the timeline. A record without it (undated, or with only `published`) is listed below the timeline but not drawn.
 
+## A record set not tied to one place
+
+Some records are organized by person and cover many places: consular reports of deaths abroad, passport applications, a tracing service's files. Listed at every place, such a set would make each of them look covered. Put it in the top-level `record_sets` list instead. It is shown under "Records not tied to one place", with the people found in it, and at each place where someone's event was found in it.
+
+A record set has the same fields as a record, with these differences:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | id | yes | Unique among record sets. An event's `record_sets` points to it. |
+| `title` | text | yes | What to call it. |
+| `covers` | text | no | Whom it covers: `"American citizens who died outside the United States"`. |
+
+A record set never closes a gap for a place. It answers only for the events that name it (`record_sets` on the event), when it is online and, under the `same_type` rule, when its `type` is the one that answers for that kind of event.
+
 ## A person
 
 People are optional. They add these things to the page:
@@ -164,6 +179,7 @@ People are optional. They add these things to the page:
 | `date` | text | no | `"1874"`, `"1874-05"`, or `"1874-05-12"`. `year` (a number) is accepted in its place. An event with neither ties the person to the place but draws no line. |
 | `approximate` | true/false | no | Shown as "about 1851", and "b. c. 1851" on the timeline. |
 | `place` | id | no | The `id` of a place in this file. This is what ties a person to a place. Leave it out when the place is unknown, is known only as a country, or is not on the map. |
+| `record_sets` | list of ids | no | The record sets (above) in which this event was found. |
 | `place_name` | text | no | Free text for an event with no `place`: `"Galicia"`, `"Russia"`, `"New York City, NY"`. It is shown, and ties the person to nothing. |
 | `notes` | text | no | A remark. |
 | `url` | web address | no | A page for the event or its record. |
@@ -193,7 +209,7 @@ Errors (the file is not built):
 - a date is not `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`, or is not a real date; `verified` is not a full real date;
 - a web address has a scheme other than `http`, `https`, or `mailto`, starts with `//`, or contains a space, tab, line break, control character, or backslash;
 - the file contains `NaN` or `Infinity`, which are not JSON;
-- an event's `place` is not the id of a place in the file;
+- an event's `place` is not the id of a place in the file, or its `record_sets` names a set that is not in the file;
 - `site.gap_rule` is not `any` or `same_type`.
 
 Warnings (the file is built; `--strict` turns them into errors):

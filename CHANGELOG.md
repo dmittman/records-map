@@ -12,6 +12,7 @@ First version as a standalone tool, made from the single-page draft of 27 Dec 20
 
 ### Added
 
+- **Records not tied to one place**: a top-level `record_sets` list for records organized by person (consular death reports, tracing-service files). A set closes a gap only for the events that name it, never for a whole place.
 - **Copy link** copies the page's address with its present state: the place, person, search or year, filtered records, timeline years, Gaps, borders, and the map's view. Opening the link brings the page back to that state.
 - Search matches the beginnings of words, in any order: "jos mit" finds Joseph MITTMAN.
 - A chosen person's events are listed in every place tied to them, and clicking their name in a place opens their details instead of clearing them.

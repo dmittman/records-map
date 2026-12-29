@@ -445,4 +445,19 @@ test('emigration lists: a built-in type, in its place, and its part in the same_
   assert.deepStrictEqual(old.people[0].events.map(e => e.gap), [true, true, false, true]);
   assert.deepStrictEqual(core.normalize(file(null, [{ type: 'other', title: 'Hamburg passenger lists', from: 1850, to: 1934, access: 'indexed_scans' }])).people[0].events.map(e => e.gap), [false, false, false, true]);
 });
+test('record sets not tied to a place answer only for the events that name them', () => {
+  const file = (type, access) => ({ schema_version: '1.0', site: { gap_rule: 'same_type' },
+    record_sets: [{ id: 'abroad', title: 'Deaths abroad', type, access, from: 1835, to: 1974, covers: 'Citizens' }],
+    places: [{ id: 'bcn', name: 'Barcelona', lat: 41.4, lon: 2.2 }],
+    people: [{ id: 'a', name: 'A', events: [{ type: 'death', date: '1971', place: 'bcn', record_sets: ['abroad'] }] },
+      { id: 'b', name: 'B', events: [{ type: 'death', date: '1960', place: 'bcn' }] }] });
+  const m = core.normalize(file('deaths', 'indexed_scans')), gap = (x) => x.personById.a.events[0].gap;
+  assert.deepStrictEqual([gap(m), m.personById.b.events[0].gap, m.places[0].gaps, core.gapCount(m.places[0])], [false, true, 1, 1]);
+  assert.deepStrictEqual(m.sets[0].people.map(p => p.id), ['a']);
+  assert.strictEqual(core.setsAt(m.places[0]).length, 1);
+  assert.strictEqual(m.records.length, 0, 'a set is not a record of any place');
+  assert.strictEqual(core.search(m, 'abroad').sets.length, 1);
+  assert.strictEqual(gap(core.normalize(file('holocaust', 'indexed_scans'))), true, 'the type must answer the event');
+  assert.strictEqual(gap(core.normalize(file('deaths', 'offline'))), true, 'and the set must be online');
+});
 console.log(n + ' checks passed (' + path.basename(file) + ': ' + M.places.length + ' places, ' + M.people.length + ' people)');
