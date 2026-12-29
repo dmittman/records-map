@@ -39,11 +39,12 @@ You have been asked to write or update a Records Map data file, or to deploy the
 - **Choose `access` by what can be done today:**
   - `indexed_scans`: a name index and page images are both online.
   - `scans`: page images are online, with no name index.
-  - `index`: a name index is online; the page is not.
+  - `index`: a name index is online; the page is not. Also for years when the register is lost and only its original index book survives online: write one entry, and say so in `title` or `notes`.
   - `offline`: the record exists, and must be requested or visited.
   - `unknown`: what survives has not been established.
   - `none`: a search was made and found nothing. Say in `notes` what was searched and when.
-  - `lost`: known not to survive.
+  - `lost`: known not to survive, and no index survives either.
+- **Each note stands alone.** The page filters and rearranges records, so never write "above," "below," or "the next entry" in `notes`. Name the record and its years.
 - **One entry per stretch of years with one kind of access.** If births are indexed for 1830–1870 and only scanned for 1871–1900, write two records.
 - **A blank is not a claim.** Do not add `none` or `lost` entries to fill gaps. A gap on the timeline means only that nothing is entered. The Gaps view is computed by the page (see "Gaps" in the data dictionary); there is no gap field to write.
 - **Coordinates** are decimal degrees, `lat` then `lon`, north and east positive, two to four decimals. The validator warns when a place falls outside the shipped basemap's extent (Europe to the Urals and the Caucasus); the usual cause is `lat` and `lon` swapped. A place that really is outside is still drawn; say so to the user instead of moving it.
