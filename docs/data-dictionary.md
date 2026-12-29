@@ -76,6 +76,8 @@ To change one, give any of `label`, `description` (shown when the pointer rests 
 "access_categories": { "scans": { "label": "Scans, no index", "color": "#b5651d" } }
 ```
 
+The default colors have brighter versions for dark mode. A color given here is used in both light and dark, so choose one that shows on both.
+
 One color per category is used everywhere: the map's dots, the timeline's bars, and the left edge and swatch of each record in the list. `none` and `lost` are also drawn with a dashed outline, so they do not depend on color alone.
 
 ### `site.record_types` and `site.event_types`

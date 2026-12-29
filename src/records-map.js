@@ -596,7 +596,8 @@ function mount(container, raw, basemap) {
   var P = M.places.map(function (p) { p.X = mx(p.lon); p.Y = my(p.lat); p.n = p.records.length; return p; });
 
   container.classList.add('rm');
-  ACCESS_ORDER.forEach(function (a) { container.style.setProperty('--rm-a-' + a, M.access[a].color); });
+  // The stylesheet holds the default colors, light and dark; only a color changed in the data is set here, for both.
+  ACCESS_ORDER.forEach(function (a) { if (M.access[a].color !== DEFAULT_ACCESS[a].color) container.style.setProperty('--rm-a-' + a, M.access[a].color); });
   container.innerHTML =
     (M.title || M.subtitle ? '<header class="rm-head">' + (M.title ? '<' + H1 + ' class="rm-title">' + esc(M.title) + '</' + H1 + '>' : '') + (M.subtitle ? '<p>' + esc(M.subtitle) + '</p>' : '') + '</header>' : '') +
     (M.intro ? '<p class="rm-intro">' + esc(M.intro) + '</p>' : '') +

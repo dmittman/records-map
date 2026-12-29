@@ -101,6 +101,7 @@ Copy `records-map.js`, `records-map.css`, and `records-map.json` into your site,
 That is all. The script fills every element that has a `data-records-map` attribute with the data file named in it.
 
 - **Updating the data** means replacing `records-map.json`. The script and styles change only when the tool does. You may also keep your data file in your site's own repository and point `data-records-map` at it directly, without building, as long as it passes the validator.
+- **Dark colors.** The map turns dark when the reader's device is set to dark. If your page is always light, add `data-theme="light"` to the map's `div`.
 - **Headings.** The map's title is an `<h2>`, with `<h3>` and `<h4>` below it. If the map is the whole page, add `data-heading-level="1"`. If your page has its own heading for the map, leave `site.title` out of the data.
 - **Width.** The map fills its container, up to 1100 pixels. It is laid out for phones from 380 pixels wide.
 - **Site generators** (Jekyll, Hugo, Eleventy, Astro, …): put the three files with your static assets, and the three lines above in a page or a layout.
