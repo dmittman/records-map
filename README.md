@@ -11,6 +11,8 @@ A map and timeline of records availability, for family-history research.
   <img src="docs/screenshot.png" alt="The sample map: towns of Central and Eastern Europe as colored dots, and below it the timeline of records for Lemberg, today Lviv">
 </picture>
 
+**Try the sample:** [dmittman.github.io/records-map](https://dmittman.github.io/records-map/), with real towns and invented families.
+
 **See it in use:** [Records of the Old Country](https://www.davidmittman.org/genealogy/records-map/), the map this tool was made for, and [a small map of one town and its neighbors](https://www.davidmittman.org/genealogy/records-map-milejczyce/), made to answer a single question.
 
 You list the places you research and, for each, the records that exist: which years, and how they can be read (indexed with page images, page images only, index only, in an archive, lost, …). The tool draws a historical-style map with a dot for each place, a color-coded timeline for each place, and a list that says where and how to read each record. Optionally you list people and their events; choosing a person shows their places on the map and marks their birth, marriage, death, and other dates on the timelines, so you can see at a glance whether a register survives for the year you need.
