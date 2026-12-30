@@ -10,7 +10,7 @@ You have been asked to write or update a Records Map data file, or to deploy the
 - Worked example: `sample/records-map.sample.json`.
 - Validate: `python3 scripts/validate.py DATAFILE` (exit 0 = valid, 1 = errors, 2 = not JSON).
 - Build: `python3 scripts/build.py DATAFILE --out OUTDIR` (validates first; refuses to build on errors).
-- Requirements: Python 3, standard library only. Node is optional, for `tests/sanity.cjs`.
+- Requirements: Python 3.9 or later, standard library only. Node is optional, for `tests/sanity.cjs`.
 - Do not edit `dist/`; it is build output. Do not edit `src/` to change content; content lives only in the data file.
 
 ## Writing a data file

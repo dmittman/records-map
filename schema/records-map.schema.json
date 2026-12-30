@@ -168,7 +168,7 @@
         "approximate": {"type": "boolean"},
         "place": {"$ref": "#/$defs/id", "description": "The id of a place in this file."},
         "place_name": {"type": "string", "description": "For an event at a place that is not in this file."},
-        "record_sets": {"type": "array", "items": {"$ref": "#/$defs/id"}, "description": "The ids of the record sets this event was found in."},
+        "record_sets": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true, "description": "The ids of the record sets this event was found in."},
         "notes": {"type": "string"},
         "url": {"$ref": "#/$defs/url"}
       }

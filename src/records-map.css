@@ -1,4 +1,4 @@
-/* Records Map 1.0.0. Copyright 2026 David Mittman. Licensed under the Apache License, Version 2.0.
+/* Records Map 0.2.0. Copyright 2026 David Mittman. Licensed under the Apache License, Version 2.0.
    Every rule is scoped to .rm, the class the script puts on its container. */
 .rm{
   --rm-paper:#f1e6cc;--rm-card:#fbf5e3;--rm-ink:#3b2a1a;--rm-ink2:#5f4830;--rm-line:#8a6d4b;--rm-sea:#cfd8cf;--rm-land:#f4ead2;

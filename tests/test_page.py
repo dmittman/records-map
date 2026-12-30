@@ -41,7 +41,7 @@ class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         assert BROWSER, "REQUIRE_BROWSER is set and no Chrome or Chromium was found"
-        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        cls.tmp = tempfile.TemporaryDirectory()
         with open(SAMPLE, encoding="utf-8") as f:
             cls.data = json.load(f)
         cls.out = cls.build("sample", cls.data)
@@ -53,7 +53,10 @@ class Page(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown()
         cls.server.server_close()
-        cls.tmp.cleanup()
+        try:
+            cls.tmp.cleanup()
+        except OSError:  # the browser may still be writing to its profile folder
+            shutil.rmtree(cls.tmp.name, ignore_errors=True)
 
     @classmethod
     def build(cls, name, data):
@@ -105,6 +108,18 @@ class Page(unittest.TestCase):
         person = self.data["people"][0]
         dom = self.single("#person=" + person["id"])
         self.assertRegex(dom, r'<h[1-6][^>]*>\s*' + re.escape(person["name"]))
+
+    def test_a_person_with_hundreds_of_places(self):
+        places = [{"id": f"p{i}", "name": f"Place {i}", "lat": 45 + i % 20, "lon": 10 + i % 30,
+                   "records": [{"type": "births", "from": 1800, "to": 1900, "access": "scans"}]} for i in range(300)]
+        events = [{"type": "residence", "date": str(1800 + i % 100), "place": f"p{i}"} for i in range(300)]
+        out = self.build("busy", {"schema_version": "1.0", "places": places,
+                                  "people": [{"id": "x", "name": "Wanderer", "events": events}]})
+        dom = self.single("#person=x", out)
+        self.assertRegex(dom, r'<h[1-6][^>]*>\s*Wanderer')
+        self.assertEqual(len(re.findall(r'class="rm-tlsvg[" ]', dom)), 24)
+        self.assertIn("More places tied to this person", dom)
+        self.assertLess(len(dom), 3_000_000)
 
     def test_data_cannot_become_markup(self):
         bad = '<img src="x" onerror="document.body.id=\'taken\'">'

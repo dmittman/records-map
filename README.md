@@ -20,7 +20,7 @@ Everything is driven by **one JSON data file**. There are no dependencies, no bu
 
 ## Quick start
 
-Download the source from the [latest release](https://github.com/dmittman/records-map/releases/latest) and unpack it, or clone this repository. You need Python 3 (standard library only). Type these commands in a terminal, in the tool's folder:
+Download the source from the [latest release](https://github.com/dmittman/records-map/releases/latest) and unpack it, or clone this repository. You need Python 3.9 or later (standard library only); the one that comes with a Mac will do. Type these commands in a terminal, in the tool's folder. On Windows, type `python` or `py` in place of `python3`.
 
 ```sh
 python3 scripts/validate.py sample/records-map.sample.json
@@ -180,8 +180,8 @@ They are also set up to run on GitHub for every change (`.github/workflows/tests
 ## Limits
 
 - The Gaps view compares years only, and by default counts any online record at the place: a marriage register that covers 1851 hides a birth in 1851. Set `"gap_rule": "same_type"` in `site` to require a births register for a birth, a marriages register for a marriage, a deaths register for a death, an emigration list for an emigration, and an immigration record for an immigration.
-- Built for a few hundred places and about a thousand people. The script's own checks run a file of 250 places and 800 people.
-- The basemap covers Europe to the Urals, the Caucasus, and Asia Minor (longitude 11 west to 62 east, latitude 34 to 71.5 north). A place outside it is still drawn and can be selected, on blank paper, and the validator warns; cut another basemap for other regions (below).
+- Built for a few hundred places and about a thousand people. The script's own checks run a file of 250 places and 800 people, and the validator warns about a file much larger than that. A person's view draws timelines for their first 24 places and lists the rest by name.
+- The basemap covers Europe to the Urals, the Caucasus, and Asia Minor (longitude 11 west to 62 east, latitude 34 to 71.5 north). A place outside it is still drawn and can be selected, on blank paper, and the validator warns; cut another basemap for other regions (see "Cut a basemap for another region").
 - The access categories are fixed at seven; their labels and colors can be changed.
 - On a touch screen, a finger on the map moves the map, not the page; scroll the page from outside the map. On a timeline, a vertical swipe scrolls the page and a sideways one moves the timeline.
 
@@ -201,7 +201,7 @@ If we have missed a project that belongs here, please open an issue.
 
 ## Questions and problems
 
-Please [open an issue](https://github.com/dmittman/records-map/issues). To report a security problem privately, use **Report a vulnerability** on the repository's Security tab. This is version 0.1, made by one person for a family's research, so expect changes; they are listed in [CHANGELOG.md](CHANGELOG.md).
+Please [open an issue](https://github.com/dmittman/records-map/issues). To report a security problem privately, see [SECURITY.md](SECURITY.md). This is version 0.1, made by one person for a family's research, so expect changes; they are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

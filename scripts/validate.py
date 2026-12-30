@@ -22,9 +22,12 @@ RECORD_TYPES = ["births", "marriages", "deaths", "emigration", "census", "reside
                 "court", "military", "immigration", "holocaust", "memorial_book", "other"]
 EVENT_TYPES = ["birth", "baptism", "marriage", "divorce", "death", "burial", "residence", "census",
                "emigration", "immigration", "other"]
-ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
-COLOR_RE = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
-DATE_RE = re.compile(r"^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$")
+ID_RE = re.compile(r"[a-z0-9][a-z0-9_-]*")
+COLOR_RE = re.compile(r"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
+DATE_RE = re.compile(r"([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?")
+DAY_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+VERSION_RE = re.compile(r"[0-9]{1,4}\.[0-9]{1,4}")
+# Whole-string matches only (fullmatch): "$" would let a trailing line break through, and "\d" digits of other scripts.
 YEAR_MIN, YEAR_MAX = 1000, 2100
 
 
@@ -64,10 +67,20 @@ class Report:
         self.errors, self.warnings, self.unknown = [], [], []
 
     def error(self, where, msg):
-        self.errors.append(f"{where}: {msg}")
+        self.errors.append(printable(f"{where}: {msg}"))
 
     def warn(self, where, msg):
-        self.warnings.append(f"{where}: {msg}")
+        self.warnings.append(printable(f"{where}: {msg}"))
+
+    def note(self, msg):
+        self.unknown.append(printable(msg))
+
+
+def printable(text):
+    """Text that is safe to print: control and invisible direction characters from the data are shown as codes,
+    so that a file cannot erase or forge lines of this script's report on a terminal. Long values are cut."""
+    out = "".join(c if c.isprintable() or c == " " else f"\\u{ord(c):04x}" for c in text)
+    return out if len(out) <= 400 else out[:400] + "\u2026"
 
 
 def is_int(v):
@@ -81,7 +94,7 @@ def is_num(v):
 def check_unknown(rep, where, obj, kind):
     for k in obj:
         if k not in KNOWN[kind]:
-            rep.unknown.append(f'{where}: field "{k}" is not part of the schema (ignored)')
+            rep.note(f'{where}: field "{k}" is not part of the schema (ignored)')
 
 
 def check_str(rep, where, obj, key, required=False):
@@ -166,10 +179,10 @@ def check_links(rep, where, obj, single, plural):
 
 def check_date(rep, where, key, v):
     """YYYY, YYYY-MM or YYYY-MM-DD. Returns the year, or None."""
-    if not isinstance(v, str) or not DATE_RE.match(v):
+    if not isinstance(v, str) or not DATE_RE.fullmatch(v):
         rep.error(where, f'"{key}" must look like "1874", "1874-05" or "1874-05-12", not {json.dumps(v)}')
         return None
-    y, m, d = DATE_RE.match(v).groups()
+    y, m, d = DATE_RE.fullmatch(v).groups()
     y = int(y)
     if not YEAR_MIN <= y <= YEAR_MAX:
         rep.error(where, f'"{key}": the year {y} must be between {YEAR_MIN} and {YEAR_MAX}')
@@ -263,7 +276,7 @@ def check_site(rep, site):
                     continue
                 check_str(rep, w, v, "label")
                 check_str(rep, w, v, "description")
-                if "color" in v and not (isinstance(v["color"], str) and COLOR_RE.match(v["color"].strip())):
+                if "color" in v and not (isinstance(v["color"], str) and COLOR_RE.fullmatch(v["color"].strip())):
                     rep.error(w, f'"color" must be a hex color such as "#2f6b4f", not {json.dumps(v["color"])}')
     types, events = set(), set()
     for key, found in (("record_types", types), ("event_types", events)):
@@ -275,7 +288,7 @@ def check_site(rep, site):
             continue
         for k, v in rt.items():
             w = f"site.{key}.{k}"
-            if not ID_RE.match(k):
+            if not ID_RE.fullmatch(k):
                 rep.error(w, "a type's key must be lower-case letters, digits, _ or -")
             if isinstance(v, str):
                 pass
@@ -300,7 +313,7 @@ def check_record(rep, where, r, extra_types, kind="record"):
     check_unknown(rep, where, r, kind)
     t = check_str(rep, where, r, "type", required=True)
     if isinstance(t, str) and t.strip():
-        if not ID_RE.match(t):
+        if not ID_RE.fullmatch(t):
             rep.error(where, f'"type" must be lower-case letters, digits, _ or -, not {json.dumps(t)}')
         elif t not in RECORD_TYPES and t not in extra_types:
             rep.warn(where, f'"type" "{t}" is not a built-in type and is not defined in site.record_types; '
@@ -324,7 +337,7 @@ def check_record(rep, where, r, extra_types, kind="record"):
     check_links(rep, where, r, "index_url", "index_urls")
     v = r.get("verified")
     if v is not None:
-        if not isinstance(v, str) or not re.match(r"^\d{4}-\d{2}-\d{2}$", v):
+        if not isinstance(v, str) or not DAY_RE.fullmatch(v):
             rep.error(where, f'"verified" must be a full date like "2026-12-27", not {json.dumps(v)}')
         else:
             try:
@@ -333,17 +346,55 @@ def check_record(rep, where, r, extra_types, kind="record"):
                 rep.error(where, f'"verified": {v} is not a real date')
 
 
+def check_text(rep, data):
+    """Every string and key in the file must be text that can be saved and shown: JSON can spell half of a
+    two-part character ("\\ud800"), which cannot be written to a file and would stop the build half-way."""
+    stack, bad = [("(file)", data)], 0
+    while stack and bad < 5:
+        where, v = stack.pop()
+        if isinstance(v, str):
+            if any("\ud800" <= c <= "\udfff" for c in v):
+                bad += 1
+                rep.error(where, "contains half of a two-part character (an unpaired surrogate), which cannot be saved")
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                stack.append((f"{where}.{k}" if where != "(file)" else str(k), x))
+                stack.append((f"a field name in {where}", k))
+        elif isinstance(v, list):
+            stack.extend((f"{where}[{i}]", x) for i, x in enumerate(v))
+
+
+# The page is built for a family's research, not for a catalogue. Past these sizes it slows down.
+MANY = {"places": 2000, "people": 5000, "records in one place": 300, "events of one person": 300}
+
+
+def check_size(rep, data):
+    def many(where, what, n):
+        if n > MANY[what]:
+            rep.warn(where, f"{n:,} {what}: the page is made for up to about {MANY[what]:,}, and will be slow")
+    places = data.get("places") if isinstance(data.get("places"), list) else []
+    people = data.get("people") if isinstance(data.get("people"), list) else []
+    many("places", "places", len(places))
+    many("people", "people", len(people))
+    for kind, items, key, what in (("places", places, "records", "records in one place"), ("people", people, "events", "events of one person")):
+        for i, x in enumerate(items):
+            if isinstance(x, dict) and isinstance(x.get(key), list):
+                many(f"{kind}[{i}]", what, len(x[key]))
+
+
 def validate(data):
     """Return a Report for a parsed data file."""
     rep = Report()
     if not isinstance(data, dict):
         rep.error("(file)", "the top level must be a JSON object")
         return rep
+    check_text(rep, data)
+    check_size(rep, data)
     check_unknown(rep, "(top level)", data, "root")
     sv = data.get("schema_version")
     if sv is None:
         rep.error("schema_version", 'is required; use "1.0"')
-    elif not isinstance(sv, str) or not re.match(r"^\d+\.\d+$", sv):
+    elif not isinstance(sv, str) or not VERSION_RE.fullmatch(sv):
         rep.error("schema_version", f'must be text like "1.0", not {json.dumps(sv)}')
     elif int(sv.split(".")[0]) != SUPPORTED_MAJOR:
         rep.error("schema_version", f'this tool reads schema version {SUPPORTED_MAJOR}.x, not "{sv}"')
@@ -366,7 +417,7 @@ def validate(data):
         if isinstance(pid, str) and pid:
             where += f' "{pid}"'
         check_unknown(rep, where, p, "place")
-        if not isinstance(pid, str) or not ID_RE.match(pid):
+        if not isinstance(pid, str) or not ID_RE.fullmatch(pid):
             rep.error(where, f'"id" is required: lower-case letters, digits, _ or -, starting with a letter or digit (got {json.dumps(pid)})')
         elif pid in place_ids:
             rep.error(where, f'"id" "{pid}" is already used by places[{place_ids[pid]}]')
@@ -423,7 +474,7 @@ def validate(data):
             check_str(rep, where, r, "title", required=True)
             check_str(rep, where, r, "covers")
             sid = r.get("id")
-            if not isinstance(sid, str) or not ID_RE.match(sid):
+            if not isinstance(sid, str) or not ID_RE.fullmatch(sid):
                 rep.error(where, f'"id" is required: lower-case letters, digits, _ or - (got {json.dumps(sid)})')
             elif sid in set_ids:
                 rep.error(where, f'"id" "{sid}" is already used by record_sets[{set_ids[sid]}]')
@@ -445,7 +496,7 @@ def validate(data):
             if isinstance(pid, str) and pid:
                 where += f' "{pid}"'
             check_unknown(rep, where, p, "person")
-            if not isinstance(pid, str) or not ID_RE.match(pid):
+            if not isinstance(pid, str) or not ID_RE.fullmatch(pid):
                 rep.error(where, f'"id" is required: lower-case letters, digits, _ or - (got {json.dumps(pid)})')
             elif pid in person_ids:
                 rep.error(where, f'"id" "{pid}" is already used by people[{person_ids[pid]}]')
@@ -473,7 +524,7 @@ def validate(data):
                 check_unknown(rep, w, e, "event")
                 t = check_str(rep, w, e, "type", required=True)
                 if isinstance(t, str) and t.strip():
-                    if not ID_RE.match(t):
+                    if not ID_RE.fullmatch(t):
                         rep.error(w, f'"type" must be lower-case letters, digits, _ or -, not {json.dumps(t)}')
                     elif t not in EVENT_TYPES and t not in extra_events:
                         rep.warn(w, f'"type" "{t}" is not a built-in event type and is not defined in site.event_types; '
@@ -484,6 +535,8 @@ def validate(data):
                     for x in rs if isinstance(rs, list) else []:
                         if isinstance(x, str) and x not in set_ids:
                             rep.error(w, f'"record_sets" names "{x}", which is not the id of a record set in this file')
+                    if isinstance(rs, list) and len(set(x for x in rs if isinstance(x, str))) < len([x for x in rs if isinstance(x, str)]):
+                        rep.error(w, '"record_sets" names the same set more than once')
                 y = None
                 if e.get("date") is not None:
                     y = check_date(rep, w, "date", e["date"])
@@ -534,6 +587,13 @@ def main(argv):
         return 2
     except json.JSONDecodeError as e:
         print(f"ERROR  {args[0]} is not valid JSON: {e.msg} at line {e.lineno}, column {e.colno}", file=sys.stderr)
+        return 2
+    except UnicodeDecodeError:
+        print(f"ERROR  {args[0]} is not UTF-8 text", file=sys.stderr)
+        return 2
+    except (ValueError, RecursionError) as e:
+        why = "it is nested too deeply" if isinstance(e, RecursionError) else "it has a number too long to read"
+        print(f"ERROR  {args[0]} cannot be read as JSON: {why}", file=sys.stderr)
         return 2
     rep = validate(data)
     for m in rep.errors:

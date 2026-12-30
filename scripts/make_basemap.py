@@ -223,8 +223,13 @@ def main(argv):
     except (ValueError, AssertionError):
         print("ERROR  --bbox must be west,south,east,north in degrees, within -180,-85,180,85", file=sys.stderr)
         return 2
-    out = make(args[0], bbox, float(opts["--tolerance"]), float(opts["--min-island"]), float(opts["--min-lake"]),
-               float(opts["--river-rank"]), {n.strip() for n in opts["--rivers"].split(",") if n.strip()})
+    try:
+        out = make(args[0], bbox, float(opts["--tolerance"]), float(opts["--min-island"]), float(opts["--min-lake"]),
+                   float(opts["--river-rank"]), {n.strip() for n in opts["--rivers"].split(",") if n.strip()})
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError, RecursionError) as e:
+        print(f"ERROR  the files in {args[0]} are not the Natural Earth GeoJSON this script expects "
+              f"({type(e).__name__}); see the top of this script", file=sys.stderr)
+        return 2
     text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     with open(opts["--out"], "w", encoding="utf-8") as f:
         f.write(text)

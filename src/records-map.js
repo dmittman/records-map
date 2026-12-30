@@ -1,9 +1,9 @@
-/*! Records Map 0.1.0 - a map and timeline of records availability. No dependencies.
+/*! Records Map 0.2.0 - a map and timeline of records availability. No dependencies.
  *  Copyright 2026 David Mittman. Licensed under the Apache License, Version 2.0. */
 (function (root) {
 'use strict';
 
-var VERSION = '0.1.0';
+var VERSION = '0.2.0';
 // scripts/build.py replaces the next value with the contents of src/basemap.json.
 var BASEMAP = /*RM_BASEMAP*/null;
 
@@ -62,6 +62,7 @@ var STR = {
   person_key: 'Lines mark events in the life of {name}; dashed lines are events that took place somewhere other than here.',
   events_heading: 'Events',
   person_places_heading: 'Records in this person\u2019s places',
+  person_more_places: 'More places tied to this person:',
   no_dated: 'No dated records are listed here.',
   covers: 'Records that cover {year}',
   matching: 'Matching \u201c{q}\u201d',
@@ -159,21 +160,28 @@ function linkList(v, single) {
     if (!x) return;
     // an address that may not be a link keeps its label, which is then shown as plain text
     if (typeof x === 'string') { if (safeUrl(x)) out.push({url: safeUrl(x), label: ''}); }
-    else if (typeof x === 'object' && (safeUrl(x.url) || x.label)) out.push({url: safeUrl(x.url), label: x.label ? String(x.label) : ''});
+    else if (typeof x === 'object' && (safeUrl(x.url) || txt(x.label))) out.push({url: safeUrl(x.url), label: txt(x.label)});
   };
   if (Array.isArray(v)) v.forEach(add); else add(v);
   if (single) add(single);
   return out;
 }
+// Text from the data: a string as it is, a number as its digits, anything else (a list, an object, true) as nothing,
+// so that a badly made file can never put "[object Object]" on the page.
+function txt(v) { return typeof v === 'string' ? v : typeof v === 'number' && isFinite(v) ? String(v) : ''; }
+function isId(v) { return (typeof v === 'string' && v !== '') || (typeof v === 'number' && isFinite(v)); }
+function isMonths(v) { return Array.isArray(v) && v.length === 12 && v.every(function (m) { return typeof m === 'string'; }); }
+// A point the map can draw: the Mercator projection has no place for the poles.
+function onMap(lat, lon) { return typeof lat === 'number' && typeof lon === 'number' && Math.abs(lat) < 86 && Math.abs(lon) <= 180; }
 function arr(v) { return Array.isArray(v) ? v.filter(function (x) { return x != null && x !== ''; }) : (v == null || v === '' ? [] : [v]); }
 function titleCase(k) { k = String(k).replace(/[_-]+/g, ' '); return k.charAt(0).toUpperCase() + k.slice(1); }
 
 function jurisdictionText(j) {
   if (typeof j === 'string') return j;
-  if (!j || !j.name) return '';
+  if (!j || !txt(j.name)) return '';
   var f = toYear(j.from), t = toYear(j.to);
   var span = f != null && t != null ? f + '\u2013' + t : f != null ? 'from ' + f : t != null ? 'to ' + t : '';
-  return j.name + (span ? ' (' + span + ')' : '');
+  return txt(j.name) + (span ? ' (' + span + ')' : '');
 }
 
 // Turn a data file into the model the page works from. Forgiving: skips what it cannot use.
@@ -182,60 +190,61 @@ function normalize(raw) {
   var site = raw.site && typeof raw.site === 'object' ? raw.site : {};
   var str = dict(), k;
   for (k in STR) str[k] = STR[k];
-  if (site.strings && typeof site.strings === 'object') for (k in site.strings) if (own(STR, k) && own(site.strings, k) && typeof site.strings[k] === typeof STR[k] && Array.isArray(site.strings[k]) === Array.isArray(STR[k])) str[k] = site.strings[k];
+  if (site.strings && typeof site.strings === 'object') for (k in site.strings) if (own(STR, k) && own(site.strings, k) && (typeof STR[k] === 'string' ? typeof site.strings[k] === 'string' : isMonths(site.strings[k]))) str[k] = site.strings[k];
 
   var access = dict();
   ACCESS_ORDER.forEach(function (a) {
     var o = (site.access_categories && own(site.access_categories, a) && site.access_categories[a]) || {}, d = DEFAULT_ACCESS[a];
-    access[a] = {label: o.label ? String(o.label) : d.label, description: o.description ? String(o.description) : d.description, color: isColor(o.color) ? o.color.trim() : d.color};
+    access[a] = {label: txt(o.label) || d.label, description: txt(o.description) || d.description, color: isColor(o.color) ? o.color.trim() : d.color};
   });
   var types = new Map(DEFAULT_TYPES);
   if (site.record_types && typeof site.record_types === 'object') for (k in site.record_types) {
     var tv = site.record_types[k];
-    types.set(k, typeof tv === 'string' ? tv : (tv && tv.label) || titleCase(k));
+    types.set(k, txt(tv) || txt(tv && tv.label) || titleCase(k));
   }
   var events = dict();
   for (k in DEFAULT_EVENTS) events[k] = {label: DEFAULT_EVENTS[k][0], abbr: DEFAULT_EVENTS[k][1]};
   if (site.event_types && typeof site.event_types === 'object') for (k in site.event_types) {
     var ev = site.event_types[k];
-    events[k] = typeof ev === 'string' ? {label: ev, abbr: ev} : {label: (ev && ev.label) || titleCase(k), abbr: (ev && ev.abbr) || (ev && ev.label) || titleCase(k)};
+    var el = txt(ev) || txt(ev && ev.label) || titleCase(k);
+    events[k] = {label: el, abbr: txt(ev) || txt(ev && ev.abbr) || el};
   }
 
   function readRecord(r, i) {
-    var type = r.type ? String(r.type) : 'other';
+    var type = txt(r.type) || 'other';
     if (!types.has(type)) types.set(type, titleCase(type));
     var from = toYear(r.from), to = toYear(r.to);
     if (from == null && to != null) { from = null; }
     if (from != null && to != null && to < from) to = from;
     return {
-      i: i, id: r.id != null ? String(r.id) : '', type: type, title: r.title ? String(r.title) : '', community: r.community ? String(r.community) : '',
+      i: i, id: isId(r.id) ? String(r.id) : '', type: type, title: txt(r.title), community: txt(r.community),
       from: from, to: to, end: from == null ? null : (to == null ? from : to), upTo: from == null ? to : null,
       published: toYear(r.published), approximate: !!r.approximate,
       access: own(DEFAULT_ACCESS, r.access) ? r.access : 'unknown',
-      repository: r.repository ? String(r.repository) : '', reference: r.reference ? String(r.reference) : '', site: r.site ? String(r.site) : '',
+      repository: txt(r.repository), reference: txt(r.reference), site: txt(r.site),
       urls: linkList(r.urls, r.url), index_urls: linkList(r.index_urls, r.index_url),
-      notes: r.notes ? String(r.notes) : '', verified: r.verified ? String(r.verified) : ''
+      notes: txt(r.notes), verified: txt(r.verified)
     };
   }
   // Record sets organized by person rather than by place (consular death reports, tracing-service files). An event
   // names the sets it was found in; a set answers for those events only, never for a place.
   var setById = dict();
-  var sets = arr(raw.record_sets).filter(function (r) { return r && typeof r === 'object' && r.id != null; }).map(function (r, i) {
+  var sets = arr(raw.record_sets).filter(function (r) { return r && typeof r === 'object' && isId(r.id); }).map(function (r, i) {
     var o = readRecord(r, i);
-    o.covers = r.covers ? String(r.covers) : ''; o.people = [];
+    o.covers = txt(r.covers); o.people = [];
     o.hay = norm([o.title, o.repository, o.site, o.reference, o.covers].join('\n')); o.hayw = words(o.hay);
     setById[o.id] = o;
     return o;
   });
   var placeById = dict(), sameType = site.gap_rule === 'same_type';
   var places = arr(raw.places).filter(function (p) {
-    return p && typeof p === 'object' && p.id != null && typeof p.lat === 'number' && typeof p.lon === 'number' && Math.abs(p.lat) < 86 && Math.abs(p.lon) <= 180;
+    return p && typeof p === 'object' && isId(p.id) && onMap(p.lat, p.lon);
   }).map(function (p) {
     var recs = arr(p.records).filter(function (r) { return r && typeof r === 'object'; }).map(readRecord);
     var o = {
-      id: String(p.id), name: String(p.name || p.id), alt_names: arr(p.alt_names).map(String), modern_name: p.modern_name ? String(p.modern_name) : '',
+      id: String(p.id), name: txt(p.name) || String(p.id), alt_names: arr(p.alt_names).map(txt).filter(Boolean), modern_name: txt(p.modern_name),
       lat: p.lat, lon: p.lon, jurisdictions: arr(p.jurisdictions).map(jurisdictionText).filter(Boolean),
-      families: arr(p.families).map(String), notes: p.notes ? String(p.notes) : '', links: linkList(p.links), records: recs, people: [], events: [], gaps: 0
+      families: arr(p.families).map(txt).filter(Boolean), notes: txt(p.notes), links: linkList(p.links), records: recs, people: [], events: [], gaps: 0
     };
     o.hay = norm([o.name, o.modern_name].concat(o.alt_names, o.jurisdictions, o.families).join('\n')); o.hayw = words(o.hay);
     recs.forEach(function (r) { r.hay = norm([r.title, r.repository, r.site, r.reference].join('\n')); r.hayw = words(r.hay); });
@@ -244,26 +253,26 @@ function normalize(raw) {
   });
 
   var personById = dict();
-  var people = arr(raw.people).filter(function (p) { return p && typeof p === 'object' && p.id != null && (p.name || p.id); }).map(function (p) {
+  var people = arr(raw.people).filter(function (p) { return p && typeof p === 'object' && isId(p.id); }).map(function (p) {
     var evs = arr(p.events).filter(function (e) { return e && typeof e === 'object'; }).map(function (e) {
-      var type = e.type ? String(e.type) : 'other';
+      var type = txt(e.type) || 'other';
       var def = events[type] || (events[type] = {label: titleCase(type), abbr: titleCase(type)});
       var d = parseDate(e.date != null ? e.date : e.year);
       var place = e.place != null && placeById[String(e.place)] ? String(e.place) : null;
       return {
         type: type, label: def.label, abbr: def.abbr, date: d, t: d ? d.t : null, year: d ? d.year : null, approximate: !!e.approximate,
         dateText: formatDate(d, str.months, !!e.approximate, str.about), short: def.abbr + (d ? ' ' + (e.approximate ? 'c. ' : '') + d.year : ''),
-        place: place, placeName: place ? placeById[place].name : (e.place_name ? String(e.place_name) : ''),
-        notes: e.notes ? String(e.notes) : '', url: safeUrl(e.url),
-        sets: arr(e.record_sets).map(function (id) { return setById[String(id)]; }).filter(Boolean)
+        place: place, placeName: place ? placeById[place].name : (txt(e.place_name)),
+        notes: txt(e.notes), url: safeUrl(e.url),
+        sets: arr(e.record_sets).map(function (id) { return isId(id) ? setById[String(id)] : null; }).filter(function (x, n, all) { return x && all.indexOf(x) === n; }).slice(0, 50)
       };
     }).sort(function (a, b) { return (a.t == null ? 1e9 : a.t) - (b.t == null ? 1e9 : b.t); });
     var by = toYear(p.birth_year), dy = toYear(p.death_year);
     evs.forEach(function (e) { if (by == null && e.type === 'birth' && e.year != null) by = e.year; if (dy == null && e.type === 'death' && e.year != null) dy = e.year; });
     var o = {
-      id: String(p.id), name: String(p.name || p.id), alt_names: arr(p.alt_names).map(String), birth_year: by, death_year: dy,
+      id: String(p.id), name: txt(p.name) || String(p.id), alt_names: arr(p.alt_names).map(txt).filter(Boolean), birth_year: by, death_year: dy,
       life: by != null || dy != null ? (by != null ? by : '?') + '\u2013' + (dy != null ? dy : '?') : '',
-      notes: p.notes ? String(p.notes) : '', url: safeUrl(p.url), events: evs, places: []
+      notes: txt(p.notes), url: safeUrl(p.url), events: evs, places: []
     };
     o.hay = norm([o.name].concat(o.alt_names).join('\n')); o.hayw = words(o.hay);
     evs.forEach(function (e) { if (e.place && o.places.indexOf(e.place) < 0) o.places.push(e.place); });
@@ -287,14 +296,15 @@ function normalize(raw) {
 
   var map = site.map && typeof site.map === 'object' ? site.map : {};
   var b = map.bounds, bounds = null;
-  if (b && [b.west, b.south, b.east, b.north].every(function (n) { return typeof n === 'number' && isFinite(n); }) && b.west < b.east && b.south < b.north) bounds = {west: b.west, south: b.south, east: b.east, north: b.north};
+  if (b && [b.west, b.south, b.east, b.north].every(function (n) { return typeof n === 'number' && isFinite(n); }) && b.west < b.east && b.south < b.north && onMap(b.south, b.west) && onMap(b.north, b.east)) bounds = {west: b.west, south: b.south, east: b.east, north: b.north};
   var lab = map.labels && typeof map.labels === 'object' ? map.labels : {};
-  var pt = function (x) { return x && x.name && typeof x.lat === 'number' && typeof x.lon === 'number'; };
+  var pt = function (x) { return x && typeof x.name === 'string' && x.name && onMap(x.lat, x.lon); };
+  var label = function (x) { return {name: x.name, lat: x.lat, lon: x.lon, span: typeof x.span === 'number' && x.span > 0 && x.span <= 360 ? x.span : 1.5}; };
   return {
-    schema_version: raw.schema_version == null ? '' : String(raw.schema_version),
-    title: site.title ? String(site.title) : '', subtitle: site.subtitle ? String(site.subtitle) : '', intro: site.intro ? String(site.intro) : '',
-    footnote: site.footnote ? String(site.footnote) : '', bounds: bounds, borders: !!map.show_modern_borders,
-    labels: {regions: arr(lab.regions).filter(pt), seas: arr(lab.seas).filter(pt), towns: arr(lab.towns).filter(pt)},
+    schema_version: txt(raw.schema_version),
+    title: txt(site.title), subtitle: txt(site.subtitle), intro: txt(site.intro),
+    footnote: txt(site.footnote), bounds: bounds, borders: !!map.show_modern_borders,
+    labels: {regions: arr(lab.regions).filter(pt).map(label), seas: arr(lab.seas).filter(pt).map(label), towns: arr(lab.towns).filter(pt).map(label)},
     access: access, types: types, events: events, str: str, places: places, placeById: placeById, sets: sets, setById: setById, people: people, personById: personById,
     unplaced: people.filter(function (p) { return !p.places.length; }),
     records: places.reduce(function (all, p) { p.records.forEach(function (r) { all.push({place: p, rec: r}); }); return all; }, []), gapRule: sameType ? 'same_type' : 'any'
@@ -409,9 +419,10 @@ function search(model, q) {
 }
 // Record sets in list order: by place name, then record type (in timeline order), then first year.
 function sortRecords(list, model) {
-  var order = Array.from(model.types.keys());
+  var order = dict(), n = 0;
+  model.types.forEach(function (label, t) { order[t] = n++; });
   return list.slice().sort(function (a, b) {
-    return a.place.name.localeCompare(b.place.name) || order.indexOf(a.rec.type) - order.indexOf(b.rec.type) ||
+    return a.place.name.localeCompare(b.place.name) || order[a.rec.type] - order[b.rec.type] ||
       (a.rec.from == null ? 1e9 : a.rec.from) - (b.rec.from == null ? 1e9 : b.rec.from) || a.rec.i - b.rec.i;
   });
 }
@@ -479,6 +490,9 @@ function wheelZoom(e, strength, limit) {
 // Geometry of one place's timeline, in pixels, for a drawing W wide.
 // o.v0 and o.v1, if given, are the visible window; everything is laid out for that window.
 // o: {W, y0, y1, events:[{t, text, here, title}], year}
+// The most event labels drawn on one timeline, and the most timelines drawn in a person's view. A person with
+// more places than that has the rest listed by name; each opens with its own timeline.
+var MAX_MARKS = 60, MAX_PERSON_TIMELINES = 24;
 function timelineLayout(place, model, o) {
   o = o || {};
   var rs = place.records.filter(function (r) { return r.from != null; });
@@ -494,10 +508,12 @@ function timelineLayout(place, model, o) {
   var x = function (y) { return yearToX(y, v0, v1, x0, x1); };
   var RH = narrow ? 28 : 22, BH = RH - 7;
 
-  var rows = [];
+  var rows = [], byType = dict();
+  rs.forEach(function (r) { (byType[r.type] || (byType[r.type] = [])).push(r); });
   model.types.forEach(function (label, t) {
+    if (!byType[t]) return;
     var lanes = [];
-    rs.filter(function (r) { return r.type === t; }).sort(function (a, b) { return a.from - b.from || rank(a.access) - rank(b.access); }).forEach(function (r) {
+    byType[t].sort(function (a, b) { return a.from - b.from || rank(a.access) - rank(b.access); }).forEach(function (r) {
       var l = null;
       for (var j = 0; j < lanes.length; j++) if (lanes[j][lanes[j].length - 1].end < r.from) { l = lanes[j]; break; }
       if (!l) { l = []; lanes.push(l); }
@@ -510,7 +526,9 @@ function timelineLayout(place, model, o) {
   var marks = evs.filter(function (e) { return e.t >= v0 && e.t <= v1; }).map(function (e) {
     var w = e.text.length * 6.6 + 10, cx = x(e.t);
     return {t: e.t, text: e.text, here: !!e.here, title: e.title || e.text, x: cx, w: w, lx: Math.max(w / 2 + 1, Math.min(W - w / 2 - 1, cx)), row: 0};
-  }).sort(function (a, b) { return a.x - b.x; });
+  });
+  if (marks.length > MAX_MARKS) marks = marks.filter(function (m) { return m.here; }).concat(marks.filter(function (m) { return !m.here; })).slice(0, MAX_MARKS);
+  marks.sort(function (a, b) { return a.x - b.x; });
   var ends = [];
   marks.forEach(function (m) {
     var r = 0;
@@ -567,7 +585,7 @@ function fitBox(x0, y0, x1, y1, w, h, maxK) {
 
 var core = {
   mx: mx, my: my, unmx: unmx, unmy: unmy, encodeLink: encodeLink, decodeLink: decodeLink, recordKeys: recordKeys,
-  VERSION: VERSION, ACCESS_ORDER: ACCESS_ORDER, DEFAULT_ACCESS: DEFAULT_ACCESS, DEFAULT_TYPES: DEFAULT_TYPES, DEFAULT_EVENTS: DEFAULT_EVENTS, STR: STR,
+  VERSION: VERSION, MAX_MARKS: MAX_MARKS, MAX_PERSON_TIMELINES: MAX_PERSON_TIMELINES, ACCESS_ORDER: ACCESS_ORDER, DEFAULT_ACCESS: DEFAULT_ACCESS, DEFAULT_TYPES: DEFAULT_TYPES, DEFAULT_EVENTS: DEFAULT_EVENTS, STR: STR,
   esc: esc, norm: norm, safeUrl: safeUrl, toYear: toYear, isColor: isColor, parseDate: parseDate, formatDate: formatDate, normalize: normalize, bestAccess: bestAccess,
   covers: covers, yearsText: yearsText, recordTitle: recordTitle, search: search, filterRecords: filterRecords, yearToX: yearToX, yearSpan: yearSpan,
   sortRecords: sortRecords, recordGroups: recordGroups, EVENT_RECORD: EVENT_RECORD, timelineLayout: timelineLayout, clampWindow: clampWindow, zoomWindow: zoomWindow, panWindow: panWindow, tickStep: tickStep, wheelZoom: wheelZoom, TL_MIN_SPAN: TL_MIN_SPAN, hasOnline: hasOnline, setsAt: setsAt, gapCount: gapCount, isGapPlace: isGapPlace, gapPlaces: gapPlaces, mx: mx, my: my, fitBox: fitBox, jurisdictionText: jurisdictionText
@@ -662,7 +680,7 @@ function mount(container, raw, basemap) {
     over.removeAttribute('transform');
     over.textContent = '';
     M.labels.regions.forEach(function (r) {
-      var fs = Math.max(9, Math.min(46, (r.span || 1.5) * K * v.k / (r.name.length * 0.95)));
+      var fs = Math.max(9, Math.min(46, r.span * K * v.k / (r.name.length * 0.95)));
       el('text', {x: sx(mx(r.lon)), y: sy(my(r.lat)), 'class': 'rm-region', 'font-size': fs}, over).textContent = r.name;
     });
     M.labels.seas.forEach(function (r) { el('text', {x: sx(mx(r.lon)), y: sy(my(r.lat)), 'class': 'rm-sealab', 'font-size': Math.max(11, 9 * v.k)}, over).textContent = r.name; });
@@ -926,6 +944,7 @@ function mount(container, raw, basemap) {
       // old drawing stays in the page, invisible, until the finger is lifted.
       Array.prototype.slice.call(h.children).forEach(function (n) { if (n !== kept) h.removeChild(n); });
       kept.setAttribute('class', 'rm-tlheld'); kept.setAttribute('aria-hidden', 'true');
+      Array.prototype.slice.call(kept.querySelectorAll('[tabindex],[data-act]')).forEach(function (n) { n.removeAttribute('tabindex'); n.removeAttribute('data-act'); });
       var fresh = doc.createElement('div'); fresh.innerHTML = timeline(p, span);
       while (fresh.firstChild) h.appendChild(fresh.firstChild);
     });
@@ -1089,10 +1108,12 @@ function mount(container, raw, basemap) {
       (pr.notes ? '<p>' + esc(pr.notes) + '</p>' : '') +
       (pr.url ? '<p class="rm-meta"><a href="' + esc(pr.url) + '" target="_blank" rel="noopener noreferrer">' + esc(S.person_page) + '</a></p>' : '') +
       (pr.events.length ? '<' + H3 + ' class="rm-h3">' + esc(S.events_heading) + '</' + H3 + '><ul class="rm-events">' + eventItems(pr) + '</ul>' : '') +
-      (tied.length ? '<' + H3 + ' class="rm-h3">' + esc(S.person_places_heading) + '</' + H3 + '>' + personKey() + (span ? tlControls() : '') + tied.map(function (p) {
+      (tied.length ? '<' + H3 + ' class="rm-h3">' + esc(S.person_places_heading) + '</' + H3 + '>' + personKey() + (span ? tlControls() : '') + tied.slice(0, MAX_PERSON_TIMELINES).map(function (p) {
         return '<div class="rm-pt"><button type="button" class="rm-link rm-ptn" data-act="place" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button> <span class="rm-subl">' + esc(p.jurisdictions[0] || p.modern_name || '') + '</span>' +
           (tlBox(p, span, false) || '<p class="rm-meta">' + esc(S.no_dated) + '</p>') + '</div>';
-      }).join('') : '');
+      }).join('') + (tied.length > MAX_PERSON_TIMELINES ? '<p class="rm-meta">' + esc(S.person_more_places) + ' ' + tied.slice(MAX_PERSON_TIMELINES).map(function (p) {
+        return '<button type="button" class="rm-link" data-act="place" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>';
+      }).join(', ') + '</p>' : '') : '');
   }
   function renderChip() {
     var pr = st.person, s = '';
@@ -1157,7 +1178,7 @@ function mount(container, raw, basemap) {
     if (!b || !container.contains(b)) return false;
     var a = b.getAttribute('data-act'), id = b.getAttribute('data-id');
     if (a === 'place') {
-      var p = M.placeById[id], tl = b.closest('.rm-tl');
+      var p = M.placeById[id];
       if (p) choose(p);
     } else if (a === 'record') {
       // as a click on the record's bar would do: its place, with the list showing that record alone
@@ -1175,7 +1196,7 @@ function mount(container, raw, basemap) {
       st.filter = null; renderRecs();
       var first = pane.querySelector('.rm-seg'); if (first && viaKey) first.focus({preventScroll: true});
     } else if (a === 'seg' || a === 'type') {
-      var svgEl = b.closest('.rm-tl'), place = M.placeById[svgEl.getAttribute('data-place')];
+      var svgEl = b.closest('.rm-tl'), place = svgEl ? M.placeById[svgEl.getAttribute('data-place')] : null;
       if (!place) return true;
       var set;
       if (a === 'seg') { var i = +b.getAttribute('data-i'); set = st.sel === place && st.filter && st.filter.size === 1 && st.filter.has(i) ? null : new Set([i]); }
@@ -1254,7 +1275,8 @@ function mount(container, raw, basemap) {
     };
     if (win.navigator && win.navigator.clipboard && win.navigator.clipboard.writeText) win.navigator.clipboard.writeText(url).then(done, byHand); else byHand();
   });
-  function fromAddress() { var o = decodeLink(win.location && win.location.hash); if (o) openLink(o); }
+  // A link that cannot be opened leaves the page as it was.
+  function fromAddress() { try { var o = decodeLink(win.location && win.location.hash); if (o) openLink(o); } catch (err) { try { overview(true); } catch (err2) { /* the page stays as it is */ } } }
   win.addEventListener('hashchange', fromAddress);
   $('.rm-all').addEventListener('click', function () { overview(true); });
   if (gapsBtn) gapsBtn.addEventListener('click', function () { setGaps(!st.gaps); });

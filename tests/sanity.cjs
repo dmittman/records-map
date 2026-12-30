@@ -460,4 +460,40 @@ test('record sets not tied to a place answer only for the events that name them'
   assert.strictEqual(gap(core.normalize(file('holocaust', 'indexed_scans'))), true, 'the type must answer the event');
   assert.strictEqual(gap(core.normalize(file('deaths', 'offline'))), true, 'and the set must be online');
 });
+test('values of the wrong kind are left out, never printed', () => {
+  const junk = [{}, [], [[]], { a: 1 }, true, NaN, Infinity, null];
+  for (const j of junk) {
+    const m = core.normalize({ schema_version: j, site: { title: j, subtitle: j, intro: j, footnote: j, strings: { months: j, open: j, about: j },
+      access_categories: { scans: { label: j, description: j, color: j } }, record_types: { births: j, deeds: { label: j } }, event_types: { birth: j, bris: { label: j, abbr: j } },
+      map: { bounds: { west: -1, south: 40, east: 1e21, north: 50 }, labels: { regions: [{ name: j, lat: 50, lon: 20 }, { name: 'R', lat: 1e21, lon: 20 }, { name: 'S', lat: 50, lon: 20, span: j }], seas: [j], towns: [{ name: 'T', lat: j, lon: j }] } } },
+      places: [{ id: 'a', name: j, alt_names: [j, 'Alt'], modern_name: j, lat: 50, lon: 20, jurisdictions: [j, { name: j, from: j }], families: [j], notes: j, links: [j, { url: j, label: j }],
+        records: [{ id: j, type: j, title: j, community: j, from: j, to: j, published: j, access: j, repository: j, reference: j, site: j, urls: j, url: j, index_urls: [j], notes: j, verified: j }] },
+        { id: j, name: 'No id', lat: 50, lon: 20 }, { id: 'pole', name: 'Pole', lat: 90, lon: 0 }],
+      record_sets: [{ id: 's', title: j, covers: j, type: j, access: j }, { id: j }],
+      people: [{ id: 'p', name: j, alt_names: j, notes: j, url: j, birth_year: j, events: [{ type: j, date: j, year: j, place: 'a', place_name: j, notes: j, url: j, record_sets: j }] }, { id: j, name: 'No id' }] });
+    const seen = JSON.stringify(m, (k, v) => (v instanceof Map ? [...v] : k === 'people' && Array.isArray(v) ? v.map(p => p.id || p) : k === 'person' || k === 'placeById' || k === 'personById' || k === 'setById' ? undefined : v));
+    assert.ok(!/\[object|NaN|undefined|Infinity|"true"/.test(seen), String(JSON.stringify(j)) + ': ' + (seen.match(/.{60}(\[object|NaN|undefined|Infinity|"true")/) || [''])[0]);
+    assert.deepStrictEqual([m.places.length, m.people.length, m.sets.length, m.bounds, m.labels.regions.length, m.labels.towns.length], [1, 1, 1, null, 1, 0]);
+    assert.strictEqual(m.labels.regions[0].span, 1.5);
+    assert.strictEqual(m.places[0].name, 'a');
+    assert.strictEqual(m.str.months.length, 12);
+  }
+  assert.strictEqual(core.normalize({ places: [{ id: 7, name: 1850, lat: 50, lon: 20 }] }).places[0].name, '1850', 'a number is read as its digits');
+});
+test('a file made to be slow: repeated sets, a type for every record, a person with hundreds of events', () => {
+  const t0 = Date.now();
+  const many = core.normalize({ record_sets: [{ id: 's', title: 'S', access: 'index' }], places: [{ id: 'a', name: 'A', lat: 50, lon: 20 }],
+    people: [{ id: 'p', name: 'P', events: [{ type: 'death', date: '1900', place: 'a', record_sets: Array(100000).fill('s') }] }] });
+  assert.strictEqual(many.people[0].events[0].sets.length, 1, 'a set named many times counts once');
+  const types = core.normalize({ places: [{ id: 'a', name: 'A', lat: 50, lon: 20, records: Array.from({ length: 12000 }, (_, i) => ({ type: 't' + i, from: 1800 + (i % 100), access: 'scans' })) }] });
+  assert.strictEqual(core.timelineLayout(types.places[0], types, { W: 1000 }).rows.length, 12000);
+  assert.strictEqual(core.sortRecords(types.records, types).length, 12000);
+  const busy = core.normalize({ places: [{ id: 'a', name: 'A', lat: 50, lon: 20, records: [{ type: 'births', from: 1800, to: 1900, access: 'scans' }] }] });
+  const evs = Array.from({ length: 900 }, (_, i) => ({ t: 1800 + i / 9, text: 'b. ' + i, here: i % 3 === 0 }));
+  const T = core.timelineLayout(busy.places[0], busy, { W: 1000, events: evs });
+  assert.strictEqual(T.marks.length, core.MAX_MARKS);
+  assert.ok(T.marks.every(m => m.here), 'events at this place are kept first');
+  assert.ok(core.MAX_PERSON_TIMELINES <= 30);
+  assert.ok(Date.now() - t0 < 4000, 'took ' + (Date.now() - t0) + ' ms');
+});
 console.log(n + ' checks passed (' + path.basename(file) + ': ' + M.places.length + ' places, ' + M.people.length + ' people)');

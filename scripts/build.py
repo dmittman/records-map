@@ -32,10 +32,16 @@ def read(*parts):
         return f.read()
 
 
-def write(path, text):
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-    print(f"  {os.path.relpath(path)}  ({len(text.encode('utf-8')):,} bytes)")
+def write_all(out, files):
+    """Write every file, or none: all the text is encoded before the first file is opened, so text that cannot
+    be saved stops the build before it has touched the output folder."""
+    encoded = [(os.path.join(out, name), text.encode("utf-8")) for name, text in files]
+    os.makedirs(out, exist_ok=True)
+    for path, raw in encoded:
+        with open(path, "wb") as f:
+            f.write(raw)
+        shown = os.path.relpath(path)
+        print(f"  {path if shown.startswith('..') else shown}  ({len(raw):,} bytes)")
 
 
 # The policy the loader page is built for. The single-file page cannot use it: its script and styles are inline.
@@ -95,8 +101,11 @@ def main(argv):
         return 2
     try:
         data = load_json(args[0])
+    except RecursionError:
+        print(f"ERROR  cannot read {args[0]} as JSON: it is nested too deeply", file=sys.stderr)
+        return 2
     except (OSError, ValueError) as e:
-        print(f"ERROR  cannot read {args[0]} as JSON: {e}", file=sys.stderr)
+        print(f"ERROR  cannot read {args[0]} as JSON: {validator.printable(str(e))}", file=sys.stderr)
         return 2
     if not isinstance(data, dict):
         print(f"ERROR  {args[0]}: the top level must be a JSON object", file=sys.stderr)
@@ -134,21 +143,21 @@ def main(argv):
         return fill_template(page, {"LANG": lang, "TITLE": title, "META": meta, "CSS": css_part,
                                     "CONTAINER": container, "JS": js_part})
 
-    os.makedirs(out, exist_ok=True)
-    print(f"Built from {args[0]}:")
-    write(os.path.join(out, "records-map.js"), js)
-    write(os.path.join(out, "records-map.css"), css)
-    write(os.path.join(out, "records-map.json"), data_json)
-    write(os.path.join(out, "index.html"), fill(
+    files = [("records-map.js", js), ("records-map.css", css), ("records-map.json", data_json), ("index.html", fill(
         '<meta http-equiv="Content-Security-Policy" content="' + html.escape(CSP, quote=True) + '">\n',
         '<link rel="stylesheet" href="records-map.css">',
         '<div data-records-map="records-map.json" data-heading-level="1"></div>',
-        '<script src="records-map.js" defer></script>'))
-    write(os.path.join(out, "records-map.single.html"), fill(
+        '<script src="records-map.js" defer></script>')), ("records-map.single.html", fill(
         "",
         "<style>\n" + css + "</style>",
         '<div data-records-map data-heading-level="1"><script type="application/json">' + json_for_script(data_json) + "</script></div>",
-        "<script>\n" + js_for_script(js) + "</script>"))
+        "<script>\n" + js_for_script(js) + "</script>"))]
+    try:
+        print(f"Built from {args[0]}:")
+        write_all(out, files)
+    except UnicodeEncodeError:
+        print(f"ERROR  {args[0]} has text that cannot be saved as UTF-8; nothing was written", file=sys.stderr)
+        return 2
     return 0
 
 

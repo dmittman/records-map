@@ -37,6 +37,7 @@ class Versions(unittest.TestCase):
         version = re.search(r"var VERSION = '([^']+)'", JS).group(1)
         self.assertRegex(version, r"^\d+\.\d+\.\d+$")
         self.assertIn(f"Records Map {version} ", JS.split("\n", 1)[0])
+        self.assertIn(f"Records Map {version}.", read("src", "records-map.css").split("\n", 1)[0])
         self.assertEqual(re.search(r"^## (\d+\.\d+\.\d+)", read("CHANGELOG.md"), re.M).group(1), version)
 
     def test_schema_version(self):

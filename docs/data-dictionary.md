@@ -211,7 +211,8 @@ Errors (the file is not built):
 - a date is not `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`, or is not a real date; `verified` is not a full real date;
 - a web address has a scheme other than `http`, `https`, or `mailto`, starts with `//`, or contains a space, tab, line break, control character, or backslash;
 - the file contains `NaN` or `Infinity`, which are not JSON;
-- an event's `place` is not the id of a place in the file, or its `record_sets` names a set that is not in the file;
+- an event's `place` is not the id of a place in the file, or its `record_sets` names a set that is not in the file, or names one twice;
+- a string or field name holds half of a two-part character (an unpaired surrogate, such as `"\ud800"`);
 - `site.gap_rule` is not `any` or `same_type`.
 
 Warnings (the file is built; `--strict` turns them into errors):
@@ -219,7 +220,8 @@ Warnings (the file is built; `--strict` turns them into errors):
 - a place is outside the extent of the shipped basemap (read from `src/basemap.json`), which often means `lat` and `lon` are swapped;
 - a record or event type is neither built in nor defined in `site`;
 - a record has `to` without `from`;
-- an event has no date, or is dated before the person's `birth_year`.
+- an event has no date, or is dated before the person's `birth_year`;
+- the file is larger than the page is made for: more than 2,000 places, 5,000 people, 300 records in one place, or 300 events of one person.
 
 ## Changes to the schema
 

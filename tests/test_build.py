@@ -184,5 +184,72 @@ class LoaderPage(unittest.TestCase):
         self.assertNotIn("setAttribute('style'", files["records-map.js"])
 
 
+
+def run_script(name, raw):
+    """Run a script on the literal text `raw`. Returns (exit status, everything it printed)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, "data.json")
+        with open(src, "w", encoding="utf-8", errors="surrogatepass") as f:
+            f.write(raw)
+        p = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "scripts", name), src] +
+                           (["--out", os.path.join(tmp, "out")] if name == "build.py" else []), capture_output=True)
+        return p.returncode, (p.stdout + p.stderr).decode("utf-8", "replace")
+
+
+def one_place(**fields):
+    return {"schema_version": "1.0", "places": [dict(PLACE, **fields)]}
+
+
+class Robustness(unittest.TestCase):
+    """Files that are valid JSON and were made to break the scripts."""
+
+    def test_half_a_character_is_refused_and_nothing_is_written(self):
+        raw = json.dumps(one_place(notes="x")).replace('"x"', '"\\ud800"')
+        self.assertTrue(any("surrogate" in e for e in validate.validate(json.loads(raw)).errors))
+        status, out, files = run_build(None, raw=raw)
+        self.assertEqual((status, files), (1, {}))
+        status, out, files = run_build(None, "--no-validate", raw=raw)
+        self.assertEqual((status, files), (2, {}), out)
+        self.assertNotIn("Traceback", out)
+
+    def test_reports_cannot_draw_on_the_terminal(self):
+        esc = "\x1b[2K\x1b[1A"
+        data = {"schema_version": "1.0", esc: 1, "site": {"record_types": {esc: "x"}, "access_categories": {esc: {}}},
+                "places": [dict(PLACE, id=esc, **{esc: 1}), dict(PLACE, id="b", records=[{"type": esc, "access": esc}])]}
+        for name in ("validate.py", "build.py"):
+            status, out = run_script(name, json.dumps(data))
+            self.assertEqual(status, 1)
+            self.assertNotIn("\x1b", out, name)
+        status, out = run_script("validate.py", json.dumps(one_place(**{esc: 1})) )
+        self.assertNotIn("\x1b", out)
+        rep = validate.validate(one_place(**{esc: 1}))
+        self.assertTrue(rep.unknown and all("\x1b" not in m for m in rep.unknown))
+
+    def test_whole_values_only(self):
+        for field, value in (("id", "a\n"), ("id", "a\u0661")):
+            self.assertTrue(validate.validate(one_place(**{field: value})).errors, repr(value))
+        for date in ("1900\n", "\u0661\u0669\u0660\u0660", "1900-01-01\n"):
+            data = dict(one_place(), people=[{"id": "p", "name": "P", "events": [{"type": "birth", "date": date, "place": "a"}]}])
+            self.assertTrue(validate.validate(data).errors, repr(date))
+        self.assertTrue(validate.validate(dict(one_place(), schema_version="1.0\n")).errors)
+        self.assertTrue(validate.validate(one_place(records=[{"type": "births", "access": "scans", "verified": "2026-01-01\n"}])).errors)
+
+    def test_unreadable_files_are_refused_without_a_traceback(self):
+        deep = "[" * 200000 + "]" * 200000
+        for raw in ('{"schema_version": "1.0", "places": ' + deep + "}", '{"n": ' + "9" * 5000 + "}"):
+            for name in ("validate.py", "build.py"):
+                status, out = run_script(name, raw)
+                self.assertNotIn("Traceback", out, name)
+                self.assertNotEqual(status, 0)
+
+    def test_a_set_named_twice_and_a_file_too_big(self):
+        data = dict(one_place(), record_sets=[{"id": "s", "type": "deaths", "access": "index"}],
+                    people=[{"id": "p", "name": "P", "events": [{"type": "death", "date": "1900", "place": "a", "record_sets": ["s", "s"]}]}])
+        self.assertTrue(any("more than once" in e for e in validate.validate(data).errors))
+        big = one_place(records=[{"type": "births", "from": 1800, "access": "scans"}] * 301)
+        self.assertTrue(any("will be slow" in w for w in validate.validate(big).warnings))
+        self.assertEqual(validate.validate(one_place()).warnings, [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

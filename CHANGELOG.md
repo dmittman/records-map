@@ -2,6 +2,31 @@
 
 The tool's version and the data schema's version are numbered separately. The schema's version is the `schema_version` of a data file.
 
+## 0.2.0 (tool), schema 1.0
+
+A security and quality review of 0.1.0, by an independent reviewer and by scrambling the sample data. It found no way for a data file or a link to run script in the page. It did find ways to make the page slow or to confuse the scripts, fixed here. Data files need no changes.
+
+### Security
+
+- A data file that the validator passed could freeze the page: one event naming the same record set 100,000 times, a person with events in hundreds of places, or a place with thousands of record types. A set named twice now counts once (and the validator refuses it); a person's view draws at most 24 timelines and lists the other places by name; a timeline shows at most 60 event labels; and records are sorted and laid out without searching the list of types each time.
+- A link to such a person could replace the whole page with an error. A link that cannot be opened now leaves the page as it was.
+- `scripts/build.py` could stop half-way and leave the output folder with new scripts and an empty data file, when a string held half of a two-part character (`"\ud800"`). The validator now refuses such strings, and the build encodes everything before it writes anything.
+- `scripts/validate.py` and `scripts/build.py` printed ids and field names from the data as they were, so a file could erase or forge lines of their report on a terminal. Control characters are now printed as codes.
+- The validator accepted an id, a date, or a version followed by a line break, and digits of other scripts in a date. It now matches whole values and ASCII digits only.
+- Unreadable files (not UTF-8, nested too deeply, a number thousands of digits long) and malformed map source files end with a plain error instead of a Python traceback.
+
+### Fixed
+
+- A value of the wrong kind in a data file that was never validated (a list or an object where text belongs) is left out, not shown as "[object Object]" or "NaN". Map lettering and bounds off the map are ignored.
+- During a touch drag on a timeline, a tap on the drawing held under the finger could raise an error.
+- The tests run on Python 3.9, the version that comes with a Mac. `scripts/build.py` prints plain paths.
+
+### Added
+
+- `SECURITY.md`: how to report a problem privately, and what counts as one.
+- The validator warns when a file is larger than the page is made for (2,000 places, 5,000 people, 300 records in a place, 300 events of a person).
+- `site.strings.person_more_places`, the wording for the list of a person's further places.
+
 ## 0.1.0 (tool), schema 1.0
 
 First public release.
