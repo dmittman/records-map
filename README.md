@@ -1,6 +1,17 @@
 # Records Map
 
+[![Tests](https://github.com/dmittman/records-map/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/dmittman/records-map/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/dmittman/records-map)](https://github.com/dmittman/records-map/releases/latest)
+[![License: Apache 2.0](https://img.shields.io/github/license/dmittman/records-map)](LICENSE)
+
 A map and timeline of records availability, for family-history research.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img src="docs/screenshot.png" alt="The sample map: towns of Central and Eastern Europe as colored dots, and below it the timeline of records for Lemberg, today Lviv">
+</picture>
+
+**See it in use:** [Records of the Old Country](https://www.davidmittman.org/genealogy/records-map/), the map this tool was made for, and [a small map of one town and its neighbors](https://www.davidmittman.org/genealogy/records-map-milejczyce/), made to answer a single question.
 
 You list the places you research and, for each, the records that exist: which years, and how they can be read (indexed with page images, page images only, index only, in an archive, lost, …). The tool draws a historical-style map with a dot for each place, a color-coded timeline for each place, and a list that says where and how to read each record. Optionally you list people and their events; choosing a person shows their places on the map and marks their birth, marriage, death, and other dates on the timelines, so you can see at a glance whether a register survives for the year you need.
 
@@ -10,7 +21,7 @@ Everything is driven by **one JSON data file**. There are no dependencies, no bu
 
 ## Quick start
 
-You need Python 3 (standard library only).
+Download the source from the [latest release](https://github.com/dmittman/records-map/releases/latest) and unpack it, or clone this repository. You need Python 3 (standard library only). Type these commands in a terminal, in the tool's folder:
 
 ```sh
 python3 scripts/validate.py sample/records-map.sample.json
@@ -145,9 +156,11 @@ node --check src/records-map.js
 node tests/sanity.cjs                 # the search, filter, timeline, and safety checks, on the sample
 node tests/sanity.cjs my-records.json # the same, on your data
 python3 tests/test_build.py           # the build and the validator against hostile and broken files
+python3 tests/test_consistency.py     # the script, schema, validator, and documents agree
+python3 tests/test_page.py            # the built pages, opened in headless Chrome or Chromium
 ```
 
-Node is needed only for the first three checks, not to build or use the tool.
+They run automatically on GitHub for every change. Node is needed only for the first three, and Chrome or Chromium only for the last, which is skipped without one. Neither is needed to build or use the tool.
 
 ## What is in this folder
 
@@ -160,8 +173,7 @@ Node is needed only for the first three checks, not to build or use the tool.
 | `scripts/validate.py` | Checks a data file |
 | `scripts/build.py` | Builds `dist/` from a data file |
 | `scripts/make_basemap.py` | Cuts a basemap for any region from Natural Earth GeoJSON |
-| `scripts/convert_draft.py` | Converts the format of the first draft (`records-data.json`) to schema 1.0 |
-| `tests/sanity.cjs` | Headless checks |
+| `tests/` | The checks described above |
 | `AGENTS.md` | Instructions for an AI agent asked to write a data file or deploy the map |
 | `LICENSE`, `NOTICE` | The Apache License 2.0, and the notices that go with copies |
 | `dist/`, `local/` | Build output and private working files; not committed |
@@ -170,10 +182,9 @@ Node is needed only for the first three checks, not to build or use the tool.
 
 - The Gaps view compares years only, and by default counts any online record at the place: a marriage register that covers 1851 hides a birth in 1851. Set `"gap_rule": "same_type"` in `site` to require a births register for a birth, a marriages register for a marriage, a deaths register for a death, an emigration list for an emigration, and an immigration record for an immigration.
 - Built for a few hundred places and about a thousand people. The script's own checks run a file of 250 places and 800 people.
-
 - The basemap covers Europe to the Urals, the Caucasus, and Asia Minor (longitude 11 west to 62 east, latitude 34 to 71.5 north). A place outside it is still drawn and can be selected, on blank paper, and the validator warns; cut another basemap for other regions (below).
 - The access categories are fixed at seven; their labels and colors can be changed.
-- On a touch screen, a finger on the map moves the map, not the page (as in the first draft); scroll the page from outside the map. On a timeline, a vertical swipe scrolls the page and a sideways one moves the timeline.
+- On a touch screen, a finger on the map moves the map, not the page; scroll the page from outside the map. On a timeline, a vertical swipe scrolls the page and a sideways one moves the timeline.
 
 ## Credits
 
@@ -188,6 +199,10 @@ The closest is [Zeydele](https://zeydele.com/), Leo Katz's finding aid, whose to
 records-map differs in scope. Those are large, hosted databases that cover every town in a region. records-map is a small static page that you host yourself, driven by one JSON file that you write about the places your own family came from. One schema ties together a family's places, the record sets for each, and the people being researched, so a person's dated events can be drawn against what survives and the gaps stand out. It is a notebook for one family's research, not a catalogue, and no substitute for the sources above; use them to fill it in.
 
 If we have missed a project that belongs here, please open an issue.
+
+## Questions and problems
+
+Please [open an issue](https://github.com/dmittman/records-map/issues). To report a security problem privately, use **Report a vulnerability** on the repository's Security tab. This is version 0.1, made by one person for a family's research, so expect changes; they are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

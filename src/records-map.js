@@ -1,9 +1,9 @@
-/*! Records Map 1.0.0 - a map and timeline of records availability. No dependencies.
+/*! Records Map 0.1.0 - a map and timeline of records availability. No dependencies.
  *  Copyright 2026 David Mittman. Licensed under the Apache License, Version 2.0. */
 (function (root) {
 'use strict';
 
-var VERSION = '1.0.0';
+var VERSION = '0.1.0';
 // scripts/build.py replaces the next value with the contents of src/basemap.json.
 var BASEMAP = /*RM_BASEMAP*/null;
 
