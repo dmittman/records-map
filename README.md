@@ -1,7 +1,7 @@
 # Records Map
 
 [![Release](https://img.shields.io/github/v/release/dmittman/records-map)](https://github.com/dmittman/records-map/releases/latest)
-[![License: Apache 2.0](https://img.shields.io/github/license/dmittman/records-map)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
 
 A map and timeline of records availability, for family-history research.
 
