@@ -50,12 +50,13 @@ html.rm-page,html.rm-page body{margin:0;background:#f1e6cc}
 .rm-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}
 .rm .rm-zoom button{width:40px;height:40px;padding:0;font-size:20px;line-height:1}
 .rm .rm-zoom button:disabled{opacity:.45;cursor:default}
-.rm-land{fill:var(--rm-land)}
-.rm-coast{fill:none;stroke:var(--rm-coast);stroke-width:2.2;stroke-linejoin:round;opacity:.75}
+/* the land's own thin stroke closes the hairline gaps between neighbors' simplified outlines */
+.rm-land{fill:var(--rm-land);stroke:var(--rm-land);stroke-width:2;stroke-linejoin:round}
+.rm-coast{fill:none;stroke:var(--rm-coast);stroke-width:4;stroke-linejoin:round;opacity:.75}
 .rm-border{fill:none;stroke:var(--rm-line);stroke-width:.8;stroke-dasharray:4 3;opacity:.7}
 .rm-river{fill:none;stroke:var(--rm-water);stroke-width:1;opacity:.85}
 .rm-lake{fill:var(--rm-sea);stroke:var(--rm-water);stroke-width:.6}
-.rm-coast,.rm-border,.rm-river,.rm-lake{vector-effect:non-scaling-stroke}
+.rm-land,.rm-coast,.rm-border,.rm-river,.rm-lake{vector-effect:non-scaling-stroke}
 .rm-region{font-variant:small-caps;letter-spacing:.32em;fill:var(--rm-letter);opacity:.55;font-style:italic;text-anchor:middle;pointer-events:none}
 .rm-sealab{font-style:italic;fill:var(--rm-sealetter);opacity:.8;text-anchor:middle;letter-spacing:.2em;pointer-events:none}
 .rm-pl{cursor:pointer}
