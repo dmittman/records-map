@@ -1,5 +1,6 @@
 # Records Map
 
+[![Tests](https://github.com/dmittman/records-map/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/dmittman/records-map/actions/workflows/tests.yml)
 [![Release](https://img.shields.io/github/v/release/dmittman/records-map)](https://github.com/dmittman/records-map/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
 
@@ -9,6 +10,8 @@ A map and timeline of records availability, for family-history research.
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
   <img src="docs/screenshot.png" alt="The sample map: towns of Central and Eastern Europe as colored dots, and below it the timeline of records for Lemberg, today Lviv">
 </picture>
+
+**Try the sample:** [dmittman.github.io/records-map](https://dmittman.github.io/records-map/), with real towns and invented families.
 
 **See it in use:** [Records of the Old Country](https://www.davidmittman.org/genealogy/records-map/), the map this tool was made for, and [a small map of one town and its neighbors](https://www.davidmittman.org/genealogy/records-map-milejczyce/), made to answer a single question.
 
@@ -159,7 +162,7 @@ python3 tests/test_consistency.py     # the script, schema, validator, and docum
 python3 tests/test_page.py            # the built pages, opened in headless Chrome or Chromium
 ```
 
-They are also set up to run on GitHub for every change (`.github/workflows/tests.yml`). Node is needed only for the first three, and Chrome or Chromium only for the last, which is skipped without one. Neither is needed to build or use the tool.
+They run automatically on GitHub for every change. Node is needed only for the first three, and Chrome or Chromium only for the last, which is skipped without one. Neither is needed to build or use the tool.
 
 ## What is in this folder
 
