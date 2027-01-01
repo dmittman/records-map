@@ -573,6 +573,8 @@ function timelineLayout(place, model, o) {
 }
 // Mercator, in map units.
 var K = 60;
+// The furthest the map zooms out: far enough to show the whole shipped basemap on a small phone.
+var MIN_K = 0.015;
 function mx(lon) { return lon * K; }
 function my(lat) { return -Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI * K; }
 function unmx(X) { return X / K; }
@@ -584,7 +586,7 @@ function fitBox(x0, y0, x1, y1, w, h, maxK) {
 }
 
 var core = {
-  mx: mx, my: my, unmx: unmx, unmy: unmy, encodeLink: encodeLink, decodeLink: decodeLink, recordKeys: recordKeys,
+  mx: mx, my: my, unmx: unmx, unmy: unmy, MIN_K: MIN_K, encodeLink: encodeLink, decodeLink: decodeLink, recordKeys: recordKeys,
   VERSION: VERSION, MAX_MARKS: MAX_MARKS, MAX_PERSON_TIMELINES: MAX_PERSON_TIMELINES, ACCESS_ORDER: ACCESS_ORDER, DEFAULT_ACCESS: DEFAULT_ACCESS, DEFAULT_TYPES: DEFAULT_TYPES, DEFAULT_EVENTS: DEFAULT_EVENTS, STR: STR,
   esc: esc, norm: norm, safeUrl: safeUrl, toYear: toYear, isColor: isColor, parseDate: parseDate, formatDate: formatDate, normalize: normalize, bestAccess: bestAccess,
   covers: covers, yearsText: yearsText, recordTitle: recordTitle, search: search, filterRecords: filterRecords, yearToX: yearToX, yearSpan: yearSpan,
@@ -740,7 +742,7 @@ function mount(container, raw, basemap) {
   // pan and zoom
   var pts = new Map(), moved = 0;
   function zoomAt(f, cx, cy, draw) {
-    var v = st.view, k = Math.max(0.07, Math.min(60, v.k * f)); f = k / v.k;
+    var v = st.view, k = Math.max(MIN_K, Math.min(60, v.k * f)); f = k / v.k;
     v.x = cx - (cx - v.x) * f; v.y = cy - (cy - v.y) * f; v.k = k;
     if (draw !== false) renderMap();
   }
@@ -1256,7 +1258,7 @@ function mount(container, raw, basemap) {
       }
     }
     if (o.map) {
-      var s = size(), k = Math.max(0.05, Math.min(60, s[0] / Math.max(1e-6, mx(o.map[1] + o.map[2] / 2) - mx(o.map[1] - o.map[2] / 2))));
+      var s = size(), k = Math.max(MIN_K, Math.min(60, s[0] / Math.max(1e-6, mx(o.map[1] + o.map[2] / 2) - mx(o.map[1] - o.map[2] / 2))));
       st.view = {k: k, x: s[0] / 2 - k * mx(o.map[1]), y: s[1] / 2 - k * my(o.map[0])};
     } else if (p) recenter();
     var f = st.filter;

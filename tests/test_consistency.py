@@ -113,6 +113,54 @@ class Basemap(unittest.TestCase):
         for lon, lat in points:
             self.assertTrue(bbox[0] <= lon <= bbox[2] and bbox[1] <= lat <= bbox[3], (lon, lat))
 
+    def test_two_levels_of_detail(self):
+        """Inside the detail box outlines keep their small turns; outside they lose them. Two countries get the
+        same border, a river drawn in the box is followed out of it, and the rest of the world keeps only large rivers."""
+        def feature(name, kind, coords, **props):
+            return {"type": "Feature", "properties": {"NAME": name, "name": name, **props},
+                    "geometry": {"type": kind, "coordinates": coords}}
+        # a border along 30 east that steps 0.05 degrees left and right every half degree of latitude
+        border = [[30 + (0.05 if i % 2 else -0.05), i / 2] for i in range(0, 121)]
+        west = [[10, 0]] + border + [[10, 60], [10, 0]]
+        east = [[50, 60]] + border[::-1] + [[50, 0], [50, 60]]
+        zigzag = lambda lon, lats: [[lon + (1 if i % 2 else -1), lat] for i, lat in enumerate(lats)]
+        rivers = [feature("Through", "LineString", zigzag(20, range(50, 8, -2)), scalerank=5),   # from the box out of it
+                  feature("Far", "LineString", zigzag(40, range(5, 26, 2)), scalerank=5),        # outside, too small
+                  feature("Big", "LineString", zigzag(45, range(5, 26, 2)), scalerank=2),        # outside, large
+                  feature("Brook", "LineString", zigzag(15, range(35, 56, 2)), scalerank=9)]     # inside, too small
+        bbox, detail = (0.0, -5.0, 60.0, 65.0), (0.0, 30.0, 60.0, 65.0)
+        with tempfile.TemporaryDirectory() as folder:
+            for name, features in (("ne_50m_admin_0_countries.geojson", [feature("West", "Polygon", [west]), feature("East", "Polygon", [east])]),
+                                   ("ne_10m_rivers.geojson", rivers)):
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                    json.dump({"type": "FeatureCollection", "features": features}, f)
+            out = make_basemap.make(folder, bbox, 0.03, 0.25, 0.5, 5, set(), detail, 0.15, 1.0, 1.5, 3, set())
+            plain = make_basemap.make(folder, bbox, 0.03, 0.25, 0.5, 5, set())
+        self.assertEqual(out["detail"], {"west": 0.0, "south": 30.0, "east": 60.0, "north": 65.0})
+        self.assertNotIn("detail", plain)
+        rings = {c["n"]: c["r"][0] for c in out["countries"]}
+        self.assertEqual(set(rings), {"West", "East"})
+        for r in rings.values():
+            self.assertEqual(r[0], r[-1])
+        on_border = lambda r: sorted(tuple(p) for p in r if 29 < p[0] < 31)
+        self.assertEqual(on_border(rings["West"]), on_border(rings["East"]), "both countries have the same border")
+        shared = on_border(rings["West"])
+        north = [p for p in shared if p[1] > 31]      # inside the box: every step of the border is kept
+        south = [p for p in shared if p[1] < 29]      # outside it: the steps are smoothed away
+        self.assertGreater(len(north), 50)
+        self.assertLess(len(south), 6)
+        self.assertEqual(len(on_border(plain["countries"][0]["r"][0])), 121, "without a detail box nothing is smoothed")
+        for r in rings.values():                      # one decimal place outside the box and its margin
+            for lon, lat in r:
+                if lat < 29.5:
+                    self.assertEqual((round(lon, 1), round(lat, 1)), (lon, lat))
+        names = {r["n"] for r in out["rivers"]}
+        self.assertEqual(names, {"Through", "Big"})
+        through = [p for r in out["rivers"] if r["n"] == "Through" for p in r["l"]]
+        self.assertLessEqual(min(lat for _, lat in through), 12, "followed out of the box to the end of its line")
+        self.assertGreaterEqual(max(lat for _, lat in through), 48)
+        self.assertEqual({r["n"] for r in plain["rivers"]}, {"Through", "Far", "Big"}, "one level of detail: the fine rule everywhere")
+
 
 if __name__ == "__main__":
     unittest.main()

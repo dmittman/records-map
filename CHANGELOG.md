@@ -8,6 +8,16 @@ The tool's version and the data schema's version are numbered separately. The sc
 
 - Under the `same_type` gap rule, a burial was answered only by a `deaths` record, so a burial in a year covered by an online cemetery record (a burial register, a card file, a list of graves) was still shown as having no online record. A burial is now answered by a `deaths` or a `cemetery` record. A death still needs a `deaths` record. Data files need no changes.
 
+### Changed
+
+- The basemap that ships with the tool covers the world from 58 south to 84 north; it used to stop at 34 north and 11 west. Europe to the Urals, the Caucasus, and Asia Minor are drawn as before, and that detail now reaches south to 29 north, to take in the Levant. The rest of the world is drawn more coarsely. `src/basemap.json` is about 350 KB (it was 170 KB), so `records-map.js` grows from about 263 KB to about 442 KB (83 KB to 140 KB compressed). A page that sets `site.map.bounds` opens where it did; a page that does not still opens on its own places.
+- The map zooms out further: far enough to show the whole basemap on a phone.
+- The validator's warning for a place outside the basemap now concerns only places beyond those latitudes. It used to catch most cases of a swapped `lat` and `lon`, and no longer does.
+
+### Added
+
+- `scripts/make_basemap.py` cuts a basemap with two levels of detail: `--detail-bbox` names the box drawn in full, and `--coarse-tolerance`, `--coarse-min-island`, `--coarse-min-lake`, `--coarse-river-rank`, and `--coarse-rivers` govern the rest. An outline that crosses the edge of the box is one line, a border is simplified the same way for the countries on both sides, and a river drawn in the box is followed to the end of its line outside it. The file records the box as `detail`. Without `--detail-bbox` the script's output is unchanged.
+
 ## 0.2.0 (tool), schema 1.0
 
 A security and quality review of 0.1.0, by an independent reviewer and by scrambling the sample data. It found no way for a data file or a link to run script in the page. It did find ways to make the page slow or to confuse the scripts, fixed here. Data files need no changes.

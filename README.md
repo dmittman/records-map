@@ -142,14 +142,22 @@ The page shows whatever is in the data file, so treat the data file as part of y
 
 ## Cut a basemap for another region
 
-The outlines in `src/basemap.json` were cut from Natural Earth with `scripts/make_basemap.py`. To make your own you need three Natural Earth files as GeoJSON, which are not part of this repository: `ne_50m_admin_0_countries.geojson`, `ne_50m_lakes.geojson`, and `ne_10m_rivers.geojson`. Natural Earth publishes shapefiles at [naturalearthdata.com](https://www.naturalearthdata.com/downloads/); GeoJSON copies are in the `geojson` folder of its repository, [nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector). Put them in one folder and run:
+The outlines in `src/basemap.json` were cut from Natural Earth with `scripts/make_basemap.py`. To make your own you need three Natural Earth files as GeoJSON, which are not part of this repository: `ne_50m_admin_0_countries.geojson`, `ne_50m_lakes.geojson`, and `ne_10m_rivers_lake_centerlines.geojson` (the script also reads it under the name `ne_10m_rivers.geojson`). Natural Earth publishes shapefiles at [naturalearthdata.com](https://www.naturalearthdata.com/downloads/); GeoJSON copies are in the `geojson` folder of its repository, [nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector). Put them in one folder and run:
 
 ```sh
 python3 scripts/make_basemap.py FOLDER --bbox -11,34,62,71.5 --tolerance 0.03
 python3 scripts/build.py my-records.json
 ```
 
-`--bbox` is west, south, east, north in degrees. `--tolerance` is how far, in degrees, an outline may move when it is simplified: smaller is finer and larger. `--min-island`, `--min-lake`, `--river-rank`, and `--rivers` choose what is kept; run the script with no arguments for the details. The values above are the ones the shipped file was made with (about 170 KB). The file records its own `extent`, which the validator uses to warn about places that fall outside it. Region, sea, and town lettering is not in the basemap: it comes from `site.map.labels` in your data.
+`--bbox` is west, south, east, north in degrees. `--tolerance` is how far, in degrees, an outline may move when it is simplified: smaller is finer and larger. `--min-island`, `--min-lake`, `--river-rank`, and `--rivers` choose what is kept; run the script with no arguments for the details. The file records its own `extent`, which the validator uses to warn about places that fall outside it. Region, sea, and town lettering is not in the basemap: it comes from `site.map.labels` in your data.
+
+A basemap can have two levels of detail. `--detail-bbox` names a box inside `--bbox` that is cut with the options above; the rest is cut more coarsely, with `--coarse-tolerance` (0.15 by default), `--coarse-min-island`, `--coarse-min-lake`, `--coarse-river-rank`, and `--coarse-rivers`. An outline that crosses the edge of the box stays one line, a border comes out the same for the countries on both sides of it, and a river drawn in the box is followed to the end of its line outside. The shipped file was made this way (about 350 KB):
+
+```sh
+python3 scripts/make_basemap.py FOLDER --bbox -180,-58,180,84 --detail-bbox -11,29,62,71.5
+```
+
+To put your own region in detail and keep the rest of the world around it, change `--detail-bbox`. For a small file with one region only, as in the first command, leave `--detail-bbox` out: the Europe of that command is about 170 KB.
 
 ## Check the tool itself
 
@@ -184,7 +192,7 @@ They run automatically on GitHub for every change. Node is needed only for the f
 
 - The Gaps view compares years only, and by default counts any online record at the place: a marriage register that covers 1851 hides a birth in 1851. Set `"gap_rule": "same_type"` in `site` to require a births register for a birth, a marriages register for a marriage, a deaths register for a death, a deaths register or a cemetery record for a burial, an emigration list for an emigration, and an immigration record for an immigration.
 - Built for a few hundred places and about a thousand people. The script's own checks run a file of 250 places and 800 people, and the validator warns about a file much larger than that. A person's view draws timelines for their first 24 places and lists the rest by name.
-- The basemap covers Europe to the Urals, the Caucasus, and Asia Minor (longitude 11 west to 62 east, latitude 34 to 71.5 north). A place outside it is still drawn and can be selected, on blank paper, and the validator warns; cut another basemap for other regions (see "Cut a basemap for another region").
+- The basemap covers the world from 58 south to 84 north. Europe to the Urals, the Caucasus, Asia Minor, and the Levant (longitude 11 west to 62 east, latitude 29 to 71.5 north) are drawn in detail; the rest of the world is drawn more coarsely, enough to show where a place is and not the shape of a harbor. To put another region in detail, cut another basemap (see "Cut a basemap for another region"). A place beyond those latitudes is still drawn and can be selected, on blank paper, and the validator warns.
 - The access categories are fixed at seven; their labels and colors can be changed.
 - On a touch screen, a finger on the map moves the map, not the page; scroll the page from outside the map. On a timeline, a vertical swipe scrolls the page and a sideways one moves the timeline.
 

@@ -295,21 +295,34 @@ test('the records: grouped by holder, sorted, searchable', () => {
   assert.strictEqual(m.places[0].gaps, 1);
   assert.ok(m.personById.p.events.find(e => e.type === 'emigration').gap && !m.personById.p.events.find(e => e.type === 'birth').gap);
 });
-test('the shipped basemap: extent, size, and nothing drawn outside it', () => {
-  const file = path.join(__dirname, '..', 'src', 'basemap.json'), bm = JSON.parse(fs.readFileSync(file, 'utf8')), e = bm.extent;
-  assert.ok(e.west <= -10 && e.east >= 60 && e.south <= 35 && e.north >= 71, 'Europe to the Urals and the Caucasus');
-  assert.ok(fs.statSync(file).size < 250 * 1024, 'under 250 KB');
+test('the shipped basemap: the world, with Europe in detail; its size; nothing drawn outside it', () => {
+  const file = path.join(__dirname, '..', 'src', 'basemap.json'), bm = JSON.parse(fs.readFileSync(file, 'utf8')), e = bm.extent, d = bm.detail;
+  assert.ok(e.west <= -179 && e.east >= 179 && e.south <= -55 && e.north >= 83, 'the inhabited world');
+  assert.ok(d && d.west <= -10 && d.east >= 60 && d.south <= 30 && d.north >= 71, 'in detail: Europe to the Urals, the Caucasus, and the Levant');
+  assert.ok(d.west >= e.west && d.east <= e.east && d.south >= e.south && d.north <= e.north);
+  assert.ok(fs.statSync(file).size < 400 * 1024, 'under 400 KB');
   const inside = p => p[0] >= e.west - 1e-9 && p[0] <= e.east + 1e-9 && p[1] >= e.south - 1e-9 && p[1] <= e.north + 1e-9;
   bm.countries.forEach(c => c.r.forEach(r => { assert.ok(r.length >= 4 && r.every(inside), c.n); assert.deepStrictEqual(r[0], r[r.length - 1]); }));
   bm.lakes.forEach(r => assert.ok(r.every(inside)));
   bm.rivers.forEach(r => assert.ok(r.l.length > 1 && r.l.every(inside)));
   const names = bm.countries.map(c => c.n);
-  ['Russia', 'Estonia', 'Georgia', 'Turkey', 'Portugal', 'Norway', 'Ukraine', 'Poland'].forEach(n => assert.ok(names.includes(n), n));
+  ['Russia', 'Estonia', 'Georgia', 'Turkey', 'Portugal', 'Norway', 'Ukraine', 'Poland', 'Israel', 'United States of America', 'Cuba', 'Uruguay', 'South Africa', 'Australia']
+    .forEach(n => assert.ok(names.includes(n), n));
+  // outlines are finer inside the detail box: more points for each degree of outline there than outside it
+  const inD = p => p[0] >= d.west && p[0] <= d.east && p[1] >= d.south && p[1] <= d.north;
+  let fine = 0, fineLen = 0, coarse = 0, coarseLen = 0;
+  bm.countries.forEach(c => c.r.forEach(r => { for (let i = 1; i < r.length; i++) {
+    const len = Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]);
+    if (inD(r[i]) && inD(r[i - 1])) { fine++; fineLen += len; } else if (!inD(r[i]) && !inD(r[i - 1])) { coarse++; coarseLen += len; }
+  } }));
+  assert.ok(fineLen / fine < 0.5 * coarseLen / coarse, 'segments in the detail box are less than half as long: ' + (fineLen / fine).toFixed(3) + ' against ' + (coarseLen / coarse).toFixed(3));
   // the projection and the fit hold at the edges, and the whole map fits a phone within the zoom limits
   [e.south, e.north].forEach(lat => assert.ok(Number.isFinite(core.my(lat))));
   assert.ok(core.my(e.north) < core.my(e.south));
   const v = core.fitBox(core.mx(e.west), core.my(e.north), core.mx(e.east), core.my(e.south), 352, 440, 60);
-  assert.ok(v.k > 0.07 && v.k < 0.35, 'needs the lower zoom-out limit: k = ' + v.k);
+  assert.ok(v.k >= core.MIN_K && v.k < 0.35, 'needs the lower zoom-out limit: k = ' + v.k);
+  const vd = core.fitBox(core.mx(d.west), core.my(d.north), core.mx(d.east), core.my(d.south), 352, 440, 60);
+  assert.ok(vd.k > 0.07 && vd.k < 0.35, 'the detail box on a phone: k = ' + vd.k);
   // every place in the data file under test sits inside it
   M.places.forEach(p => { if (!inside([p.lon, p.lat])) console.log('    note: ' + p.name + ' is outside the basemap'); });
 });

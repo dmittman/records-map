@@ -52,7 +52,7 @@ A complete example is `sample/records-map.sample.json`.
 | `labels.seas` | list | Lettering for seas: `name`, `lat`, `lon`. |
 | `labels.towns` | list | Reference towns that are drawn small, for orientation, where there is room: `name`, `lat`, `lon`. A town with the same name as one of your places is not drawn twice. |
 
-The basemap that ships with the tool (`src/basemap.json`, from Natural Earth) covers Europe to the Urals, the Caucasus, and Asia Minor: longitude 11 west to 62 east, latitude 34 to 71.5 north. Its extent is written in the file itself (`extent`). A place outside it is still drawn and can be selected, but sits on blank paper with no outlines around it, and the validator warns. To cover another region, cut a basemap with `scripts/make_basemap.py` (see the README).
+The basemap that ships with the tool (`src/basemap.json`, from Natural Earth) covers the world from 58 south to 84 north. Europe to the Urals, the Caucasus, Asia Minor, and the Levant (longitude 11 west to 62 east, latitude 29 to 71.5 north) are drawn in detail, and the rest of the world more coarsely. The extent is written in the file itself (`extent`), and so is the box drawn in detail (`detail`). A place outside the extent is still drawn and can be selected, but sits on blank paper with no outlines around it, and the validator warns. To put another region in detail, cut a basemap with `scripts/make_basemap.py` (see the README).
 
 Nothing on the map is fixed in the script: the lettering for regions, seas, and reference towns all comes from `site.map.labels`, so a map of another area, or a wider one, needs its own.
 
@@ -217,7 +217,7 @@ Errors (the file is not built):
 
 Warnings (the file is built; `--strict` turns them into errors):
 
-- a place is outside the extent of the shipped basemap (read from `src/basemap.json`), which often means `lat` and `lon` are swapped;
+- a place is outside the extent of the shipped basemap (read from `src/basemap.json`). With the whole world in the basemap this is rare, and it no longer catches a swapped `lat` and `lon`: a swapped pair usually lands somewhere else on the map, so look at where each place is drawn;
 - a record or event type is neither built in nor defined in `site`;
 - a record has `to` without `from`;
 - an event has no date, or is dated before the person's `birth_year`;
