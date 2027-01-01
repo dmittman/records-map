@@ -39,7 +39,7 @@ A complete example is `sample/records-map.sample.json`.
 | `access_categories` | object | New wording or colors for the legend. See below. |
 | `record_types` | object | More record types, or new labels for the built-in ones. See below. |
 | `event_types` | object | More event types for people, or new labels for the built-in ones. See below. |
-| `gap_rule` | text | How the Gaps view decides that a person's event has an online record. `"any"` (the default): any online record at the place that covers the year. `"same_type"`: a `birth` or `baptism` needs a `births` record, a `marriage` a `marriages` record, a `death` or `burial` a `deaths` record, an `emigration` event an `emigration` record (a departure list), and an `immigration` event an `immigration` record (an arrival list); every other event (`residence`, `census`, `divorce`, `other`, and any type of your own) accepts any record. |
+| `gap_rule` | text | How the Gaps view decides that a person's event has an online record. `"any"` (the default): any online record at the place that covers the year. `"same_type"`: a `birth` or `baptism` needs a `births` record, a `marriage` a `marriages` record, a `death` a `deaths` record, a `burial` a `deaths` or a `cemetery` record, an `emigration` event an `emigration` record (a departure list), and an `immigration` event an `immigration` record (an arrival list); every other event (`residence`, `census`, `divorce`, `other`, and any type of your own) accepts any record. |
 | `strings` | object | Replacements for the page's own wording (button names, headings), for translation. The keys are listed in `STR` near the top of `src/records-map.js`; a key that is not in that list is ignored. |
 
 ### `site.map`
@@ -149,7 +149,7 @@ A record set has the same fields as a record, with these differences:
 | `title` | text | yes | What to call it. |
 | `covers` | text | no | Whom it covers: `"American citizens who died outside the United States"`. |
 
-A record set never closes a gap for a place. It answers only for the events that name it (`record_sets` on the event), when it is online and, under the `same_type` rule, when its `type` is the one that answers for that kind of event.
+A record set never closes a gap for a place. It answers only for the events that name it (`record_sets` on the event), when it is online and, under the `same_type` rule, when its `type` is one that answers for that kind of event.
 
 ## A person
 
@@ -190,7 +190,7 @@ On a place's timeline, an event that happened at that place is a solid line with
 
 ### Gaps
 
-An event is a **gap** when it has a `place` and a date, and no online record at that place covers its year. Online means the access categories `indexed_scans`, `scans`, and `index`; a record that is `offline`, `unknown`, `none`, or `lost` does not close a gap, and neither does an undated record. Only the year is compared. By default any type of record counts. Under the stricter rule (`site.gap_rule` set to `"same_type"`), a birth is answered only by a births register, a marriage by a marriages register, a death by a deaths register, an emigration by an emigration list at the place the person left from, and an immigration by an immigration record at the place of arrival.
+An event is a **gap** when it has a `place` and a date, and no online record at that place covers its year. Online means the access categories `indexed_scans`, `scans`, and `index`; a record that is `offline`, `unknown`, `none`, or `lost` does not close a gap, and neither does an undated record. Only the year is compared. By default any type of record counts. Under the stricter rule (`site.gap_rule` set to `"same_type"`), a birth is answered only by a births register, a marriage by a marriages register, a death by a deaths register, a burial by a deaths register or a cemetery record, an emigration by an emigration list at the place the person left from, and an immigration by an immigration record at the place of arrival.
 
 The Gaps view lists the places with at least one gap, the most gaps first, and the places that have people and no records at all. Every type of event counts, emigration included: a departure is as much a reason to look for a record as a birth. Events with no date and events with no `place` are never gaps: nothing can be said about them.
 

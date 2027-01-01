@@ -1,9 +1,9 @@
-/*! Records Map 0.2.0 - a map and timeline of records availability. No dependencies.
+/*! Records Map 0.2.1 - a map and timeline of records availability. No dependencies.
  *  Copyright 2026 David Mittman. Licensed under the Apache License, Version 2.0. */
 (function (root) {
 'use strict';
 
-var VERSION = '0.2.0';
+var VERSION = '0.2.1';
 // scripts/build.py replaces the next value with the contents of src/basemap.json.
 var BASEMAP = /*RM_BASEMAP*/null;
 
@@ -284,7 +284,7 @@ function normalize(raw) {
       if (!e.place || e.year == null) return;
       var pl = placeById[e.place];
       var need = sameType && own(EVENT_RECORD, e.type) ? EVENT_RECORD[e.type] : null;
-      e.gap = !hasOnline(pl, e.year, need) && !e.sets.some(function (x) { return own(ONLINE, x.access) && (!need || x.type === need); });
+      e.gap = !hasOnline(pl, e.year, need) && !e.sets.some(function (x) { return own(ONLINE, x.access) && (!need || need.indexOf(x.type) >= 0); });
       pl.events.push({t: e.t, year: e.year, gap: e.gap, person: o, e: e});
       if (e.gap) pl.gaps++;
     });
@@ -312,12 +312,12 @@ function normalize(raw) {
 }
 
 var ONLINE = {indexed_scans: 1, scans: 1, index: 1};
-// Under the "same_type" gap rule, the one type of record that answers for each of these events; an event that is
-// not listed here is answered by a record of any type.
-var EVENT_RECORD = {birth: 'births', baptism: 'births', marriage: 'marriages', death: 'deaths', burial: 'deaths', emigration: 'emigration', immigration: 'immigration'};
-// Is there an online record at this place that covers year y (of the given record type, if one is given)?
-function hasOnline(place, y, type) {
-  return place.records.some(function (r) { return own(ONLINE, r.access) && r.from != null && r.from <= y && r.end >= y && (!type || r.type === type); });
+// Under the "same_type" gap rule, the types of record that answer for each of these events; an event that is
+// not listed here is answered by a record of any type. A burial is answered by a deaths register or a cemetery record.
+var EVENT_RECORD = {birth: ['births'], baptism: ['births'], marriage: ['marriages'], death: ['deaths'], burial: ['deaths', 'cemetery'], emigration: ['emigration'], immigration: ['immigration']};
+// Is there an online record at this place that covers year y (of one of the given record types, if any are given)?
+function hasOnline(place, y, types) {
+  return place.records.some(function (r) { return own(ONLINE, r.access) && r.from != null && r.from <= y && r.end >= y && (!types || types.indexOf(r.type) >= 0); });
 }
 // uncovered events at a place: its gap events; a place with people, no records, and no dated event counts as one
 function gapCount(p) { return p.records.length || p.events.length ? p.gaps : (p.people.length ? 1 : 0); }

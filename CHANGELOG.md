@@ -2,6 +2,12 @@
 
 The tool's version and the data schema's version are numbered separately. The schema's version is the `schema_version` of a data file.
 
+## 0.2.1 (tool), schema 1.0
+
+### Fixed
+
+- Under the `same_type` gap rule, a burial was answered only by a `deaths` record, so a burial in a year covered by an online cemetery record (a burial register, a card file, a list of graves) was still shown as having no online record. A burial is now answered by a `deaths` or a `cemetery` record. A death still needs a `deaths` record. Data files need no changes.
+
 ## 0.2.0 (tool), schema 1.0
 
 A security and quality review of 0.1.0, by an independent reviewer and by scrambling the sample data. It found no way for a data file or a link to run script in the page. It did find ways to make the page slow or to confuse the scripts, fixed here. Data files need no changes.

@@ -182,7 +182,7 @@ They run automatically on GitHub for every change. Node is needed only for the f
 
 ## Limits
 
-- The Gaps view compares years only, and by default counts any online record at the place: a marriage register that covers 1851 hides a birth in 1851. Set `"gap_rule": "same_type"` in `site` to require a births register for a birth, a marriages register for a marriage, a deaths register for a death, an emigration list for an emigration, and an immigration record for an immigration.
+- The Gaps view compares years only, and by default counts any online record at the place: a marriage register that covers 1851 hides a birth in 1851. Set `"gap_rule": "same_type"` in `site` to require a births register for a birth, a marriages register for a marriage, a deaths register for a death, a deaths register or a cemetery record for a burial, an emigration list for an emigration, and an immigration record for an immigration.
 - Built for a few hundred places and about a thousand people. The script's own checks run a file of 250 places and 800 people, and the validator warns about a file much larger than that. A person's view draws timelines for their first 24 places and lists the rest by name.
 - The basemap covers Europe to the Urals, the Caucasus, and Asia Minor (longitude 11 west to 62 east, latitude 34 to 71.5 north). A place outside it is still drawn and can be selected, on blank paper, and the validator warns; cut another basemap for other regions (see "Cut a basemap for another region").
 - The access categories are fixed at seven; their labels and colors can be changed.

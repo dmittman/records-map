@@ -412,12 +412,29 @@ test('security: the script writes no inline styles or handlers into its markup',
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'records-map.css'), 'utf8');
   core.ACCESS_ORDER.forEach(a => ['.rm-bg-', '.rm-fill-', '.rm .rm-card.rm-edge-'].forEach(c => assert.ok(css.includes(c + a + '{'), c + a))); // the edge rule must outrank .rm-card's own border
 });
+test('same_type: a burial is answered by a deaths register or a cemetery record; a death only by a deaths register', () => {
+  assert.deepStrictEqual([core.EVENT_RECORD.burial, core.EVENT_RECORD.death], [['deaths', 'cemetery'], ['deaths']]);
+  const file = (rule, recs, sets) => Object.assign({ schema_version: '1.0', site: rule ? { gap_rule: rule } : {}, places: [{ id: 'town', name: 'Town', lat: 51.7, lon: 19.4, records:
+    recs.map(t => typeof t === 'string' ? { type: t, from: 1892, to: 1961, access: 'scans' } : t) }],
+    people: [{ id: 'p', name: 'P', events: [{ type: 'death', date: '1940-10-16', place: 'town' }, { type: 'burial', date: '1940-10-16', place: 'town' }, { type: 'burial', date: '1970', place: 'town' }]
+      .map(e => sets ? Object.assign({ record_sets: ['set'] }, e) : e) }] }, sets ? { record_sets: [sets] } : {});
+  const gaps = (rule, recs, sets) => core.normalize(file(rule, recs, sets)).people[0].events.map(e => e.gap);
+  assert.deepStrictEqual(gaps('same_type', ['cemetery']), [true, false, true], 'a cemetery record answers the burial in its years, not the death');
+  assert.deepStrictEqual(gaps('same_type', ['deaths']), [false, false, true]);
+  assert.deepStrictEqual(gaps('same_type', ['births', 'marriages', 'residents', 'other']), [true, true, true]);
+  assert.deepStrictEqual(gaps('same_type', [{ type: 'cemetery', from: 1892, to: 1961, access: 'offline' }]), [true, true, true], 'a cemetery record that is not online answers nothing');
+  assert.deepStrictEqual(gaps('same_type', [{ type: 'cemetery', access: 'scans' }]), [true, true, true], 'an undated cemetery record answers nothing');
+  // a record set of type cemetery, named by the events, answers the burials and not the death
+  assert.deepStrictEqual(gaps('same_type', [], { id: 'set', title: 'Graves', type: 'cemetery', access: 'index' }), [true, false, false]);
+  // the default rule is unchanged
+  assert.deepStrictEqual(gaps(null, ['cemetery']), [false, false, true]);
+});
 test('emigration lists: a built-in type, in its place, and its part in the same_type gap rule', () => {
   const keys = core.DEFAULT_TYPES.map(t => t[0]);
   assert.deepStrictEqual(keys.slice(0, 5), ['births', 'marriages', 'deaths', 'emigration', 'census']);
   assert.strictEqual(new Map(core.DEFAULT_TYPES).get('emigration'), 'Emigration lists');
   assert.strictEqual(keys[keys.length - 1], 'other');
-  assert.deepStrictEqual([core.EVENT_RECORD.emigration, core.EVENT_RECORD.immigration, core.EVENT_RECORD.residence], ['emigration', 'immigration', undefined]);
+  assert.deepStrictEqual([core.EVENT_RECORD.emigration, core.EVENT_RECORD.immigration, core.EVENT_RECORD.residence], [['emigration'], ['immigration'], undefined]);
   const file = (rule, types) => ({ schema_version: '1.0', site: rule ? { gap_rule: rule } : {}, places: [{ id: 'port', name: 'Port', lat: 53.5, lon: 10, records:
     types.map(t => typeof t === 'string' ? { type: t, from: 1850, to: 1934, access: 'index' } : t) }],
     people: [{ id: 'p', name: 'P', events: [{ type: 'emigration', date: '1905', place: 'port' }, { type: 'immigration', date: '1906', place: 'port' },
